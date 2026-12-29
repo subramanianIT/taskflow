@@ -565,7 +565,7 @@
                 </div>
                 <div class="storage-stat">
                   <span class="storage-label">Persistence</span>
-                  <span class="storage-num mono text-emerald">localStorage</span>
+                  <span class="storage-num mono text-emerald" id="settingsPersistenceLabel">Firestore</span>
                 </div>
                 <div class="storage-stat">
                   <span class="storage-label">Active Theme</span>
@@ -719,14 +719,14 @@
         <div class="shortcut-row"><span>Close modal or popover</span><kbd class="kbd-badge mono">Esc</kbd></div>
         <div class="shortcut-row"><span>Cycle IT photo theme</span><kbd class="kbd-badge mono">CPU Icon</kbd></div>
       </div>
-      <p class="help-note">All tasks, theme selections, glass blur intensity, and overlay opacity are saved automatically in your browser's localStorage.</p>
+      <p class="help-note">Tasks sync in real time with Firebase Firestore across all devices. Theme selections, glass blur intensity, and overlay opacity are saved in your browser.</p>
     </div>
   </div>
 
   <!-- Floating Glass Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Main Application Script -->
-  <script src="script.js" defer></script>
+  <!-- Main Application Script (ES Module for Firebase Firestore v13.5.1) -->
+  <script type="module" src="script.js"></script>
 </body>
 </html>

@@ -1,7 +1,33 @@
 /* ============================================================
-   TASKFLOW — Application Logic & Real-Time State Engine
-   Pure Vanilla JS • localStorage Persistence • Chart.js • Lucide
+   TASKFLOW — Application Logic & Real-Time Firestore Engine
+   Firebase Firestore v13.5.1 • Modular CDN • Chart.js • Lucide
    ============================================================ */
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  getDocs,
+  writeBatch,
+} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCknk28Cd4G4O4r4d1wFoXmqVKpqNmu8t4",
+  authDomain: "taskflow-24004.firebaseapp.com",
+  projectId: "taskflow-24004",
+  storageBucket: "taskflow-24004.firebasestorage.app",
+  messagingSenderId: "163461185316",
+  appId: "1:163461185316:web:2238629bd3c6755a80fdb1"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp);
+const tasksCol = collection(db, 'tasks');
 
 (() => {
   'use strict';
@@ -192,7 +218,7 @@
       'calPrevBtn', 'calNextBtn', 'calTodayBtn', 'calMonthTitle', 'calendarGrid', 'calendarCreateBtn',
       'settingsThemeGallery', 'activeThemeBadge', 'blurRange', 'blurValueLabel',
       'overlayRange', 'overlayValueLabel', 'settingsBackBtn', 'settingsCloseBtn', 'resetAppearanceBtn',
-      'settingsTaskCount', 'settingsThemeKey', 'settingsExportBtn', 'settingsResetDataBtn',
+      'settingsTaskCount', 'settingsThemeKey', 'settingsPersistenceLabel', 'settingsExportBtn', 'settingsResetDataBtn',
       'taskModal', 'taskModalEyebrow', 'taskModalTitle', 'closeTaskModalBtn', 'taskForm',
       'editingTaskId', 'taskTitleInput', 'titleError', 'taskDescInput', 'taskAssigneeInput',
       'taskPriorityInput', 'taskStartDateInput', 'taskDueDateInput', 'dueDateError',
@@ -1045,6 +1071,80 @@
     refreshIcons();
   }
 
+  // Real-time Firestore listener (auto-seeds sample tasks if collection is empty)
+  let firestoreUnsub = null;
+  let hasSeededCloud = false;
+
+  function setPersistenceBadge(text, isError = false) {
+    if (!el.settingsPersistenceLabel) return;
+    el.settingsPersistenceLabel.textContent = text;
+    el.settingsPersistenceLabel.classList.toggle('text-emerald', !isError);
+    el.settingsPersistenceLabel.style.color = isError ? 'var(--amber)' : '';
+  }
+
+  function startFirestoreSync() {
+    if (firestoreUnsub) return;
+    setPersistenceBadge('Connecting...');
+
+    firestoreUnsub = onSnapshot(
+      tasksCol,
+      async (snapshot) => {
+        // If collection is completely empty on first connect, seed sample engineering tasks once
+        if (snapshot.empty && !hasSeededCloud) {
+          hasSeededCloud = true;
+          try {
+            const batch = writeBatch(db);
+            SAMPLE_TASKS.forEach((task) => {
+              const ref = doc(tasksCol);
+              batch.set(ref, {
+                ...task,
+                createdAt: Date.now(),
+              });
+            });
+            await batch.commit();
+            showToast('Initialized sample tasks in Firebase Firestore.', 'info');
+            return;
+          } catch (err) {
+            console.error('Firestore seed error:', err);
+            setPersistenceBadge('Local Fallback', true);
+            showToast('Could not seed Firestore — check Firestore rules.', 'error');
+            return;
+          }
+        }
+
+        const cloudTasks = [];
+        snapshot.forEach((snapDoc) => {
+          const data = snapDoc.data() || {};
+          cloudTasks.push({
+            docId: snapDoc.id,
+            id: data.id || snapDoc.id.slice(0, 6).toUpperCase(),
+            title: data.title || 'Untitled Task',
+            description: data.description || '',
+            assignee: data.assignee === 'Alex Rivera' ? CURRENT_USER : (data.assignee || CURRENT_USER),
+            startDate: data.startDate || TODAY_ISO,
+            dueDate: data.dueDate || TODAY_ISO,
+            priority: data.priority || 'Medium',
+            status: data.status || 'Pending',
+            prevStatus: data.prevStatus || (data.status === 'Completed' ? 'In Progress' : (data.status || 'Pending')),
+            createdAt: data.createdAt || 0,
+          });
+        });
+
+        state.tasks = cloudTasks;
+        setPersistenceBadge('Firestore Live');
+        syncAll();
+        if (String(state.searchQuery || '').trim()) {
+          renderGlobalSearchDropdown();
+        }
+      },
+      (err) => {
+        console.error('Firestore onSnapshot error:', err);
+        setPersistenceBadge('Offline Cache', true);
+        showToast('Firestore sync error — showing cached tasks.', 'error');
+      }
+    );
+  }
+
   // Modals: Create / Edit Task
   function openTaskModal(task = null, presetDueDate = '') {
     el.titleError.classList.add('hidden');
@@ -1082,7 +1182,7 @@
     el.taskModal.classList.add('hidden');
   }
 
-  function handleTaskSubmit(e) {
+  async function handleTaskSubmit(e) {
     e.preventDefault();
     const title = el.taskTitleInput.value.trim();
     const dueDate = el.taskDueDateInput.value;
@@ -1118,24 +1218,39 @@
       status: el.taskStatusInput.value,
     };
 
-    if (editId) {
-      const idx = state.tasks.findIndex((t) => t.id === editId);
-      if (idx !== -1) {
-        state.tasks[idx] = { ...state.tasks[idx], ...payload };
-        showToast(`Updated #${editId} — ${title}`, 'success');
-      }
-    } else {
-      const newTask = {
-        id: generateNextTaskId(),
-        ...payload,
-        prevStatus: payload.status === 'Completed' ? 'In Progress' : payload.status,
-      };
-      state.tasks.unshift(newTask);
-      showToast(`Created #${newTask.id} — ${title}`, 'success');
-    }
+    const submitBtn = el.saveTaskBtn;
+    if (submitBtn) submitBtn.disabled = true;
 
-    closeTaskModal();
-    syncAll();
+    try {
+      if (editId) {
+        const existing = state.tasks.find((t) => t.id === editId);
+        if (existing && existing.docId) {
+          await updateDoc(doc(db, 'tasks', existing.docId), payload);
+        } else {
+          // Fallback local update if no docId yet
+          const idx = state.tasks.findIndex((t) => t.id === editId);
+          if (idx !== -1) state.tasks[idx] = { ...state.tasks[idx], ...payload };
+          syncAll();
+        }
+        showToast(`Updated #${editId} — ${title}`, 'success');
+      } else {
+        const newId = generateNextTaskId();
+        const newTask = {
+          id: newId,
+          ...payload,
+          prevStatus: payload.status === 'Completed' ? 'In Progress' : payload.status,
+          createdAt: Date.now(),
+        };
+        await addDoc(tasksCol, newTask);
+        showToast(`Created #${newId} — ${title}`, 'success');
+      }
+      closeTaskModal();
+    } catch (err) {
+      console.error('Firestore save error:', err);
+      showToast('Failed to save task to Firestore. Check connection/rules.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 
   // Custom Delete Confirmation Modal
@@ -1154,28 +1269,58 @@
     el.confirmModal.classList.add('hidden');
   }
 
-  function executeDelete() {
+  async function executeDelete() {
     if (!state.pendingDeleteId) return;
     const id = state.pendingDeleteId;
-    state.tasks = state.tasks.filter((t) => t.id !== id);
+    const target = state.tasks.find((t) => t.id === id);
     closeConfirmModal();
-    syncAll();
-    showToast(`Deleted task #${id}`, 'info');
+
+    try {
+      if (target && target.docId) {
+        await deleteDoc(doc(db, 'tasks', target.docId));
+      } else {
+        state.tasks = state.tasks.filter((t) => t.id !== id);
+        syncAll();
+      }
+      showToast(`Deleted task #${id}`, 'info');
+    } catch (err) {
+      console.error('Firestore delete error:', err);
+      showToast(`Failed to delete #${id} from Firestore.`, 'error');
+    }
   }
 
   // Toggle Complete
-  function toggleTaskCompleted(taskId, checked) {
+  async function toggleTaskCompleted(taskId, checked) {
     const task = state.tasks.find((t) => t.id === taskId);
     if (!task) return;
-    if (checked) {
-      if (task.status !== 'Completed') task.prevStatus = task.status;
-      task.status = 'Completed';
-      showToast(`Completed #${task.id} — ${task.title}`, 'success');
-    } else {
-      task.status = task.prevStatus && task.prevStatus !== 'Completed' ? task.prevStatus : 'In Progress';
-      showToast(`Reopened #${task.id} as ${task.status}`, 'info');
+
+    const prevStatus = checked
+      ? (task.status !== 'Completed' ? task.status : (task.prevStatus || 'In Progress'))
+      : task.prevStatus;
+    const nextStatus = checked
+      ? 'Completed'
+      : (task.prevStatus && task.prevStatus !== 'Completed' ? task.prevStatus : 'In Progress');
+
+    try {
+      if (task.docId) {
+        await updateDoc(doc(db, 'tasks', task.docId), {
+          status: nextStatus,
+          prevStatus,
+        });
+      } else {
+        task.status = nextStatus;
+        task.prevStatus = prevStatus;
+        syncAll();
+      }
+      showToast(
+        checked ? `Completed #${task.id} — ${task.title}` : `Reopened #${task.id} as ${nextStatus}`,
+        checked ? 'success' : 'info'
+      );
+    } catch (err) {
+      console.error('Firestore toggle error:', err);
+      showToast('Failed to update task status in Firestore.', 'error');
+      renderTable();
     }
-    syncAll();
   }
 
   // Export JSON & Reset Demo Data
@@ -1239,13 +1384,26 @@
     if (el.globalSearchDropdown) el.globalSearchDropdown.classList.add('hidden');
   }
 
-  function resetDemoTasks() {
-    state.tasks = cloneTasks(SAMPLE_TASKS);
+  async function resetDemoTasks() {
     state.currentPage = 1;
     state.notifRead = false;
     localStorage.setItem(STORAGE_KEYS.NOTIF_READ, '0');
-    syncAll();
-    showToast('Restored 8 sample engineering tasks.', 'info');
+
+    try {
+      const snap = await getDocs(tasksCol);
+      const batch = writeBatch(db);
+      snap.forEach((d) => batch.delete(d.ref));
+      SAMPLE_TASKS.forEach((task) => {
+        const ref = doc(tasksCol);
+        batch.set(ref, { ...task, createdAt: Date.now() });
+      });
+      hasSeededCloud = true;
+      await batch.commit();
+      showToast('Restored 8 sample engineering tasks to Firestore.', 'info');
+    } catch (err) {
+      console.error('Firestore reset error:', err);
+      showToast('Failed to reset Firestore demo tasks.', 'error');
+    }
   }
 
   function clearAllFilters() {
@@ -1623,6 +1781,13 @@
     bindEvents();
     syncAll();
     refreshIcons();
+    startFirestoreSync();
+
+    // Ensure Lucide & Chart.js render even if module finishes before CDN scripts
+    window.addEventListener('load', () => {
+      refreshIcons();
+      updateCharts();
+    });
   }
 
   if (document.readyState === 'loading') {
