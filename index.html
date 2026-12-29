@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TASKFLOW — Engineering Task Management</title>
+  <meta name="description" content="TASKFLOW is a modern SaaS engineering task management platform with IT photo glassmorphism, live sprint analytics, interactive calendar, and real-time persistence." />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-Bleed IT Background Layer -->
+  <div class="bg-stage" aria-hidden="true">
+    <div id="bgImageLayer" class="bg-image-layer"></div>
+    <div class="bg-overlay-layer"></div>
+    <div class="bg-ambient-glow glow-a"></div>
+    <div class="bg-ambient-glow glow-b"></div>
+  </div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+  <!-- Main Application Shell -->
+  <div class="app-shell">
+    <!-- Fixed Collapsible Sidebar -->
+    <aside id="sidebar" class="sidebar glass-panel" aria-label="Primary Navigation">
+      <div class="sidebar-header">
+        <a href="#dashboard" class="brand" data-nav="dashboard">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M4 6.5L12 2L20 6.5V17.5L12 22L4 17.5V6.5Z" stroke="white" stroke-width="1.8" stroke-linejoin="round" />
+              <path d="M8.5 11.5L11 14L15.8 9" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">TASKFLOW</span>
+            <span class="brand-tag">ENGINEERING OS</span>
+          </div>
+        </a>
+        <button id="sidebarCloseBtn" class="icon-btn sidebar-close-btn" type="button" aria-label="Close sidebar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">WORKSPACE</div>
+        <button class="nav-item active" type="button" data-nav="dashboard">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="my-tasks">
+          <i data-lucide="user-check"></i>
+          <span>My Tasks</span>
+          <span class="nav-badge" id="badge-my-tasks">0</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="all-tasks">
+          <i data-lucide="layers"></i>
+          <span>All Tasks</span>
+          <span class="nav-badge" id="badge-all-tasks">0</span>
+        </button>
+
+        <div class="nav-group-label">STATUS VIEWS</div>
+        <button class="nav-item" type="button" data-nav="in-progress">
+          <i data-lucide="loader-circle"></i>
+          <span>In Progress</span>
+          <span class="nav-badge badge-blue" id="badge-in-progress">0</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="pending">
+          <i data-lucide="clock"></i>
+          <span>Pending</span>
+          <span class="nav-badge badge-amber" id="badge-pending">0</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="completed">
+          <i data-lucide="check-circle-2"></i>
+          <span>Completed</span>
+          <span class="nav-badge badge-green" id="badge-completed">0</span>
+        </button>
+
+        <div class="nav-group-label">PLANNING &amp; SYSTEM</div>
+        <button class="nav-item" type="button" data-nav="calendar">
+          <i data-lucide="calendar-days"></i>
+          <span>Calendar</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="settings">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-sprint-card" id="sprintCardBtn" title="View active engineering sprint tasks">
+          <div class="sprint-card-top">
+            <span class="sprint-dot"></span>
+            <span class="sprint-label">Engineering Sprint 14</span>
+            <span class="sprint-pct mono" id="sprintPctLabel">0%</span>
+          </div>
+          <div class="sprint-progress-track">
+            <div class="sprint-progress-fill" id="sprintProgressFill" style="width: 0%;"></div>
+          </div>
+          <div class="sprint-sub mono" id="sprintSubLabel">0 / 0 tasks shipped</div>
+        </button>
+
+        <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
+          <div class="avatar avatar-md">SM</div>
+          <div class="profile-meta">
+            <span class="profile-name">Subramanian M</span>
+            <span class="profile-role">Software Engineer Intern</span>
+          </div>
+          <i data-lucide="chevrons-up-down" class="profile-chevron"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="main-column">
+      <!-- Top Navigation Bar -->
+      <header class="topbar glass-panel">
+        <div class="topbar-left">
+          <button id="menuToggleBtn" class="icon-btn menu-toggle-btn" type="button" aria-label="Toggle navigation menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="topbar-heading">
+            <span class="topbar-title" id="topbarTitle">Dashboard</span>
+            <span class="topbar-subtitle" id="topbarSubtitle">Engineering Sprint Command Center</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <!-- Global Search -->
+          <div class="global-search" id="globalSearchWrap">
+            <i data-lucide="search" class="search-icon"></i>
+            <input
+              type="text"
+              id="globalSearchInput"
+              placeholder="Search tasks, IDs, assignees..."
+              autocomplete="off"
+              aria-label="Global search"
+            />
+            <kbd class="kbd-badge mono" id="searchKbd">Ctrl K</kbd>
+            <div id="globalSearchDropdown" class="search-dropdown glass-elevated hidden" role="listbox" aria-label="Search results"></div>
+          </div>
+
+          <!-- Quick IT Theme Switcher -->
+          <div class="popover-anchor">
+            <button id="themeQuickBtn" class="icon-btn icon-btn-accent" type="button" title="Switch IT Background Theme" aria-haspopup="true" aria-expanded="false">
+              <i data-lucide="cpu"></i>
+            </button>
+            <div id="themePopover" class="popover glass-elevated hidden" role="menu" aria-label="IT Background Themes">
+              <div class="popover-header">
+                <span class="popover-title">IT Background Theme</span>
+                <span class="mono popover-chip">4 Live</span>
+              </div>
+              <div id="themePopoverList" class="theme-popover-list"></div>
+            </div>
+          </div>
+
+          <!-- Notifications -->
+          <div class="popover-anchor">
+            <button id="notifBtn" class="icon-btn" type="button" title="Notifications" aria-haspopup="true" aria-expanded="false">
+              <i data-lucide="bell"></i>
+              <span class="notif-dot" id="notifDot"></span>
+            </button>
+            <div id="notifPopover" class="popover glass-elevated hidden" role="menu" aria-label="Notifications">
+              <div class="popover-header">
+                <span class="popover-title">Notifications</span>
+                <button type="button" class="link-btn" id="markNotifReadBtn">Mark read</button>
+              </div>
+              <div id="notifList" class="notif-list"></div>
+            </div>
+          </div>
+
+          <!-- Help -->
+          <button id="helpBtn" class="icon-btn" type="button" title="Keyboard Shortcuts &amp; Help" aria-label="Help">
+            <i data-lucide="help-circle"></i>
+          </button>
+
+          <!-- User Profile Dropdown -->
+          <div class="popover-anchor">
+            <button id="profileMenuBtn" class="topbar-profile-btn" type="button" aria-haspopup="true" aria-expanded="false">
+              <div class="avatar avatar-sm">SM</div>
+              <div class="topbar-profile-meta">
+                <span class="topbar-profile-name">Subramanian M</span>
+                <span class="topbar-profile-role">SWE Intern</span>
+              </div>
+              <i data-lucide="chevron-down" class="topbar-caret"></i>
+            </button>
+            <div id="profilePopover" class="popover popover-sm glass-elevated hidden" role="menu">
+              <div class="profile-popover-head">
+                <div class="avatar avatar-md">SM</div>
+                <div>
+                  <div class="profile-name">Subramanian M</div>
+                  <div class="profile-email mono">subramanian@taskflow.dev</div>
+                </div>
+              </div>
+              <div class="popover-divider"></div>
+              <button type="button" class="popover-item" data-action="goto-my-tasks">
+                <i data-lucide="user-check"></i><span>My Assigned Tasks</span>
+              </button>
+              <button type="button" class="popover-item" data-action="goto-settings">
+                <i data-lucide="palette"></i><span>Appearance Settings</span>
+              </button>
+              <button type="button" class="popover-item" data-action="export-json">
+                <i data-lucide="download"></i><span>Export Tasks (JSON)</span>
+              </button>
+              <div class="popover-divider"></div>
+              <button type="button" class="popover-item danger" data-action="reset-data">
+                <i data-lucide="rotate-ccw"></i><span>Reset Demo Data</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Scrollable Workspace Content -->
+      <main class="workspace" id="workspace">
+        <!-- ===================== DASHBOARD & TASK VIEWS ===================== -->
+        <section id="view-dashboard" class="view active">
+          <!-- Hero Greeting Header -->
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title" id="heroTitle">Good Morning! <span class="wave">👋</span></h1>
+              <p class="hero-subtitle" id="heroSubtitle">Here's what's happening with your engineering sprints today.</p>
+            </div>
+            <div class="hero-actions">
+              <div class="live-date-pill mono" id="liveDatePill">
+                <i data-lucide="calendar"></i>
+                <span id="liveDateText">Dec 29, 2026</span>
+              </div>
+              <button type="button" class="btn btn-primary" id="createTaskBtn">
+                <i data-lucide="plus"></i>
+                <span>Create New Task</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPI Cards (Dashboard primary) -->
+          <div class="kpi-grid" id="kpiGrid">
+            <article class="kpi-card glass-panel" data-kpi-filter="all">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-indigo">
+                  <i data-lucide="layers"></i>
+                </div>
+                <span class="kpi-badge badge-indigo mono" id="kpiTotalBadge">+12%</span>
+              </div>
+              <div class="kpi-label">Total Tasks</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpiTotal">0</span>
+                <span class="kpi-trend trend-up"><i data-lucide="trending-up"></i> active sprint</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel" data-kpi-filter="Completed">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-emerald">
+                  <i data-lucide="check-circle-2"></i>
+                </div>
+                <span class="kpi-badge badge-emerald mono" id="kpiCompletedBadge">0%</span>
+              </div>
+              <div class="kpi-label">Completed Tasks</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpiCompleted">0</span>
+                <span class="kpi-trend trend-up"><i data-lucide="arrow-up-right"></i> completion rate</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel" data-kpi-filter="In Progress">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-blue">
+                  <i data-lucide="activity"></i>
+                </div>
+                <span class="kpi-badge badge-blue mono" id="kpiProgressBadge">0%</span>
+              </div>
+              <div class="kpi-label">In Progress</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpiProgress">0</span>
+                <span class="kpi-trend trend-neutral"><i data-lucide="zap"></i> in development</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel" data-kpi-filter="Overdue">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-rose">
+                  <i data-lucide="alert-triangle"></i>
+                </div>
+                <span class="kpi-badge badge-rose mono" id="kpiOverdueBadge">0%</span>
+              </div>
+              <div class="kpi-label">Overdue Tasks</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpiOverdue">0</span>
+                <span class="kpi-trend trend-down" id="kpiOverdueTrend"><i data-lucide="trending-down"></i> needs attention</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Analytics Charts Section -->
+          <div class="analytics-grid" id="analyticsSection">
+            <article class="chart-card chart-card-wide glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Weekly Productivity</h2>
+                  <p class="card-subtitle">Completed vs. newly logged sprint tasks</p>
+                </div>
+                <span class="mono chip-subtle">Last 7 days</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="weeklyChart"></canvas>
+              </div>
+            </article>
+
+            <article class="chart-card glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Status Distribution</h2>
+                  <p class="card-subtitle">Live task breakdown</p>
+                </div>
+              </div>
+              <div class="chart-wrap chart-wrap-doughnut">
+                <canvas id="statusChart"></canvas>
+                <div class="doughnut-center" aria-hidden="true">
+                  <span class="doughnut-total mono" id="doughnutTotal">0</span>
+                  <span class="doughnut-caption">TASKS</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="chart-card glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Priority Distribution</h2>
+                  <p class="card-subtitle">Severity &amp; focus levels</p>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="priorityChart"></canvas>
+              </div>
+            </article>
+          </div>
+
+          <!-- Task Management Table Card -->
+          <article class="table-card glass-panel" id="taskTableCard">
+            <div class="table-toolbar">
+              <div class="table-title-block">
+                <h2 class="card-title" id="tableTitle">Engineering Tasks</h2>
+                <span class="mono table-count-pill" id="tableCountPill">0 items</span>
+              </div>
+
+              <div class="table-controls">
+                <div class="control-search">
+                  <i data-lucide="search"></i>
+                  <input type="text" id="tableSearchInput" placeholder="Filter by title, ID, owner..." aria-label="Filter tasks" />
+                </div>
+
+                <select id="statusFilter" class="glass-select" aria-label="Filter by status">
+                  <option value="all">All Statuses</option>
+                  <option value="Pending">Pending</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Overdue">Overdue</option>
+                </select>
+
+                <select id="priorityFilter" class="glass-select" aria-label="Filter by priority">
+                  <option value="all">All Priorities</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+
+                <button type="button" class="btn btn-secondary btn-sm" id="clearFiltersBtn" title="Reset filters">
+                  <i data-lucide="filter-x"></i>
+                  <span>Reset</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="task-table">
+                <thead>
+                  <tr>
+                    <th class="col-check">
+                      <span class="sr-only">Complete</span>
+                    </th>
+                    <th class="sortable" data-sort="id">
+                      <span>Task ID &amp; Name</span>
+                      <i data-lucide="arrow-up-down" class="sort-icon"></i>
+                    </th>
+                    <th class="sortable" data-sort="assignee">
+                      <span>Assigned To</span>
+                      <i data-lucide="arrow-up-down" class="sort-icon"></i>
+                    </th>
+                    <th class="sortable" data-sort="priority">
+                      <span>Priority</span>
+                      <i data-lucide="arrow-up-down" class="sort-icon"></i>
+                    </th>
+                    <th class="sortable" data-sort="dueDate">
+                      <span>Due Date</span>
+                      <i data-lucide="arrow-up-down" class="sort-icon"></i>
+                    </th>
+                    <th class="sortable" data-sort="status">
+                      <span>Status</span>
+                      <i data-lucide="arrow-up-down" class="sort-icon"></i>
+                    </th>
+                    <th class="col-actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="taskTableBody"></tbody>
+              </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="tableEmptyState" class="empty-state hidden">
+              <div class="empty-icon">
+                <i data-lucide="search-x"></i>
+              </div>
+              <h3>No matching tasks found</h3>
+              <p>Try adjusting your search keywords or clearing active status/priority filters.</p>
+              <button type="button" class="btn btn-secondary" id="emptyResetBtn">
+                <i data-lucide="rotate-ccw"></i>
+                <span>Clear All Filters</span>
+              </button>
+            </div>
+
+            <!-- Table Footer / Pagination -->
+            <div class="table-footer" id="tableFooter">
+              <span class="mono table-showing" id="tableShowingText">Showing 0–0 of 0</span>
+              <div class="pagination" id="paginationControls"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== CALENDAR VIEW ===================== -->
+        <section id="view-calendar" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Sprint Calendar</h1>
+              <p class="hero-subtitle">Visualize task deadlines across the month, color-coded by priority.</p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" id="calendarCreateBtn">
+                <i data-lucide="plus"></i>
+                <span>Create New Task</span>
+              </button>
+            </div>
+          </div>
+
+          <article class="calendar-card glass-panel">
+            <div class="calendar-toolbar">
+              <div class="calendar-nav">
+                <button type="button" class="icon-btn" id="calPrevBtn" aria-label="Previous month">
+                  <i data-lucide="chevron-left"></i>
+                </button>
+                <h2 class="calendar-month-title" id="calMonthTitle">December 2026</h2>
+                <button type="button" class="icon-btn" id="calNextBtn" aria-label="Next month">
+                  <i data-lucide="chevron-right"></i>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="calTodayBtn">Today</button>
+              </div>
+              <div class="calendar-legend">
+                <span class="legend-item"><span class="legend-dot dot-high"></span>High</span>
+                <span class="legend-item"><span class="legend-dot dot-medium"></span>Medium</span>
+                <span class="legend-item"><span class="legend-dot dot-low"></span>Low</span>
+              </div>
+            </div>
+
+            <div class="calendar-weekdays">
+              <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+            </div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+          </article>
+        </section>
+
+        <!-- ===================== SETTINGS VIEW ===================== -->
+        <section id="view-settings" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Appearance &amp; Settings</h1>
+              <p class="hero-subtitle">Customize your IT photo backdrop, glass blur intensity, and overlay readability in real time.</p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-secondary" id="settingsBackBtn">
+                <i data-lucide="arrow-left"></i>
+                <span>Back to Dashboard</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="resetAppearanceBtn">
+                <i data-lucide="rotate-ccw"></i>
+                <span>Reset Defaults</span>
+              </button>
+              <button type="button" class="icon-btn" id="settingsCloseBtn" title="Close Settings (Esc)" aria-label="Close Settings and return to Dashboard">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <!-- Theme Gallery -->
+            <article class="settings-card settings-card-full glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">IT Background Photo Themes</h2>
+                  <p class="card-subtitle">Click any theme card below to instantly update the full-bleed background photograph.</p>
+                </div>
+                <span class="mono chip-subtle" id="activeThemeBadge">Cyber Server Matrix</span>
+              </div>
+              <div class="theme-gallery" id="settingsThemeGallery"></div>
+            </article>
+
+            <!-- Live Glass Controls -->
+            <article class="settings-card glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Glassmorphism Controls</h2>
+                  <p class="card-subtitle">Fine-tune frosted glass depth and backdrop contrast for your display.</p>
+                </div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="blurRange"><i data-lucide="droplets"></i> Glass Blur Intensity</label>
+                  <span class="mono slider-value" id="blurValueLabel">18px</span>
+                </div>
+                <input type="range" id="blurRange" class="glass-range" min="4" max="36" step="1" value="18" />
+                <div class="slider-ticks mono"><span>4px Subtle</span><span>18px Default</span><span>36px Deep</span></div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-header">
+                  <label for="overlayRange"><i data-lucide="sun-moon"></i> Backdrop Darkness / Overlay Opacity</label>
+                  <span class="mono slider-value" id="overlayValueLabel">62%</span>
+                </div>
+                <input type="range" id="overlayRange" class="glass-range" min="25" max="88" step="1" value="62" />
+                <div class="slider-ticks mono"><span>25% Vivid</span><span>62% Balanced</span><span>88% High Contrast</span></div>
+              </div>
+
+              <div class="preview-glass-sample">
+                <div class="sample-pill mono">LIVE PREVIEW</div>
+                <h3>Frosted Panel Contrast Check</h3>
+                <p>Primary text (#F8FAFC) and slate metadata (#94A3B8) stay sharp across every background photo.</p>
+              </div>
+            </article>
+
+            <!-- Workspace Data Management -->
+            <article class="settings-card glass-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Workspace Data</h2>
+                  <p class="card-subtitle">Manage local browser storage, backups, and demo engineering records.</p>
+                </div>
+              </div>
+
+              <div class="storage-summary">
+                <div class="storage-stat">
+                  <span class="storage-label">Stored Tasks</span>
+                  <span class="storage-num mono" id="settingsTaskCount">8</span>
+                </div>
+                <div class="storage-stat">
+                  <span class="storage-label">Persistence</span>
+                  <span class="storage-num mono text-emerald">localStorage</span>
+                </div>
+                <div class="storage-stat">
+                  <span class="storage-label">Active Theme</span>
+                  <span class="storage-num mono" id="settingsThemeKey">cyber-server</span>
+                </div>
+              </div>
+
+              <div class="settings-actions-list">
+                <button type="button" class="settings-action-row" id="settingsExportBtn">
+                  <div class="action-icon icon-indigo"><i data-lucide="download"></i></div>
+                  <div class="action-text">
+                    <strong>Export Tasks as JSON</strong>
+                    <span>Download a clean backup of all tasks and metadata.</span>
+                  </div>
+                  <i data-lucide="chevron-right"></i>
+                </button>
+                <button type="button" class="settings-action-row danger-row" id="settingsResetDataBtn">
+                  <div class="action-icon icon-rose"><i data-lucide="database-backup"></i></div>
+                  <div class="action-text">
+                    <strong>Restore Sample Engineering Tasks</strong>
+                    <span>Reset the task list back to the original 8 demo items.</span>
+                  </div>
+                  <i data-lucide="chevron-right"></i>
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== CREATE / EDIT TASK MODAL ===================== -->
+  <div id="taskModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="modal glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono" id="taskModalEyebrow">NEW TASK</span>
+          <h2 class="modal-title" id="taskModalTitle">Create New Task</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeTaskModalBtn" aria-label="Close modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" class="modal-form" novalidate>
+        <input type="hidden" id="editingTaskId" />
+
+        <div class="form-group">
+          <label for="taskTitleInput">Task Title <span class="req">*</span></label>
+          <input type="text" id="taskTitleInput" class="glass-input" placeholder="e.g., Implement OAuth2 Token Refresh" required maxlength="100" />
+          <span class="field-error hidden" id="titleError">Please enter a task title.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="taskDescInput">Task Description</label>
+          <textarea id="taskDescInput" class="glass-input glass-textarea" rows="3" placeholder="Outline scope, acceptance criteria, or technical notes..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="taskAssigneeInput">Assigned Person <span class="req">*</span></label>
+            <input type="text" id="taskAssigneeInput" class="glass-input" list="teamMembersList" placeholder="Select or type name" required />
+            <datalist id="teamMembersList">
+              <option value="Subramanian M"></option>
+              <option value="Maya Chen"></option>
+              <option value="Devon Brooks"></option>
+              <option value="Priya Nair"></option>
+              <option value="Jordan Lee"></option>
+              <option value="Samir Patel"></option>
+            </datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="taskPriorityInput">Priority</label>
+            <select id="taskPriorityInput" class="glass-input glass-select-full">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="taskStartDateInput">Start Date</label>
+            <input type="date" id="taskStartDateInput" class="glass-input mono" />
+          </div>
+
+          <div class="form-group">
+            <label for="taskDueDateInput">Due Date <span class="req">*</span></label>
+            <input type="date" id="taskDueDateInput" class="glass-input mono" required />
+            <span class="field-error hidden" id="dueDateError">Please select a due date.</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="taskStatusInput">Status</label>
+          <select id="taskStatusInput" class="glass-input glass-select-full">
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Overdue">Overdue</option>
+          </select>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelTaskBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveTaskBtn">
+            <i data-lucide="save"></i>
+            <span>Save Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== DELETE CONFIRMATION MODAL ===================== -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm glass-elevated">
+      <div class="confirm-icon">
+        <i data-lucide="trash-2"></i>
+      </div>
+      <h2 class="confirm-title" id="confirmTitle">Delete Task?</h2>
+      <p class="confirm-message" id="confirmMessage">This action cannot be undone. The task will be permanently removed from your workspace.</p>
+      <div class="modal-footer confirm-footer">
+        <button type="button" class="btn btn-secondary" id="cancelConfirmBtn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="acceptConfirmBtn">
+          <i data-lucide="trash-2"></i>
+          <span>Delete Task</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== HELP / SHORTCUTS MODAL ===================== -->
+  <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal modal-sm glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono">QUICK GUIDE</span>
+          <h2 class="modal-title" id="helpTitle">Keyboard Shortcuts</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeHelpModalBtn" aria-label="Close help">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="shortcut-list">
+        <div class="shortcut-row"><span>Focus global search</span><kbd class="kbd-badge mono">Ctrl + K</kbd></div>
+        <div class="shortcut-row"><span>Create new task</span><kbd class="kbd-badge mono">N</kbd></div>
+        <div class="shortcut-row"><span>Close modal or popover</span><kbd class="kbd-badge mono">Esc</kbd></div>
+        <div class="shortcut-row"><span>Cycle IT photo theme</span><kbd class="kbd-badge mono">CPU Icon</kbd></div>
+      </div>
+      <p class="help-note">All tasks, theme selections, glass blur intensity, and overlay opacity are saved automatically in your browser's localStorage.</p>
+    </div>
+  </div>
+
+  <!-- Floating Glass Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Main Application Script -->
+  <script src="script.js" defer></script>
+</body>
+</html>
