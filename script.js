@@ -1,18 +1,30 @@
 /* ============================================================
-   TASKFLOW — Application Logic & Real-Time Firestore Engine
-   Firebase Firestore v13.5.1 • Modular CDN • Chart.js • Lucide
+   TASKFLOW — Role-Based Task Management System
+   Firebase v13.5.1 Modular CDN (Auth + Firestore Real-Time)
    ============================================================ */
 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  signOut,
+} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   getFirestore,
   collection,
   doc,
   addDoc,
+  setDoc,
+  getDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
   getDocs,
+  query,
+  where,
   writeBatch,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
@@ -26,21 +38,37 @@ const firebaseConfig = {
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 const tasksCol = collection(db, 'tasks');
+const usersCol = collection(db, 'users');
 
 (() => {
   'use strict';
 
   const STORAGE_KEYS = {
-    TASKS: 'taskflow_tasks_v1',
     PREFS: 'taskflow_prefs_v1',
     NOTIF_READ: 'taskflow_notif_read_v1',
   };
 
-  const CURRENT_USER = 'Subramanian M';
   const PAGE_SIZE = 6;
-  const TODAY_ISO = '2026-12-29';
+
+  // Dynamic local date helper (YYYY-MM-DD)
+  function getTodayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  // Automatic Overdue calculation: dueDate < today and status != "Completed"
+  function getEffectiveStatus(task) {
+    if (!task) return 'Pending';
+    if (task.status === 'Completed') return 'Completed';
+    if (task.dueDate && task.dueDate < getTodayIso()) return 'Overdue';
+    return task.status || 'Pending';
+  }
 
   // 4 Switchable High-Resolution IT Background Photo Themes (Unsplash)
   const IT_THEMES = [
@@ -80,138 +108,68 @@ const tasksCol = collection(db, 'tasks');
     overlay: 62,
   };
 
-  // Pre-populated 8 Realistic Engineering Tasks
-  const SAMPLE_TASKS = [
-    {
-      id: 'TF-101',
-      title: 'Design Company Website',
-      description: 'Finalize high-contrast SaaS landing page mockups, responsive breakpoints, and component tokens in Figma.',
-      assignee: 'Maya Chen',
-      startDate: '2026-12-10',
-      dueDate: '2026-12-22',
-      priority: 'High',
-      status: 'Completed',
-      prevStatus: 'In Progress',
-    },
-    {
-      id: 'TF-102',
-      title: 'Develop Login Page',
-      description: 'Build OAuth2 SSO login UI, client-side validation, password visibility toggle, and session persistence.',
-      assignee: 'Subramanian M',
-      startDate: '2026-12-16',
-      dueDate: '2026-12-30',
-      priority: 'High',
-      status: 'In Progress',
-      prevStatus: 'In Progress',
-    },
-    {
-      id: 'TF-103',
-      title: 'Fix Dashboard UI Bugs',
-      description: 'Resolve chart resize flicker on Safari, align KPI trend badges, and tighten mobile drawer z-index stacking.',
-      assignee: 'Devon Brooks',
-      startDate: '2026-12-18',
-      dueDate: '2026-12-26',
-      priority: 'High',
-      status: 'Overdue',
-      prevStatus: 'Overdue',
-    },
-    {
-      id: 'TF-104',
-      title: 'Build REST API Integration',
-      description: 'Wire task CRUD endpoints with retry backoff, request cancellation, and structured error toast reporting.',
-      assignee: 'Subramanian M',
-      startDate: '2026-12-20',
-      dueDate: '2027-01-04',
-      priority: 'High',
-      status: 'In Progress',
-      prevStatus: 'In Progress',
-    },
-    {
-      id: 'TF-105',
-      title: 'Prepare Project Documentation',
-      description: 'Write architecture overview, deployment checklist, environment variable specs, and API contract examples.',
-      assignee: 'Priya Nair',
-      startDate: '2026-12-23',
-      dueDate: '2027-01-06',
-      priority: 'Medium',
-      status: 'Pending',
-      prevStatus: 'Pending',
-    },
-    {
-      id: 'TF-106',
-      title: 'Test Mobile Responsiveness',
-      description: 'Run viewport verification across iPhone, Android, and iPad breakpoints to guarantee zero horizontal overflow.',
-      assignee: 'Jordan Lee',
-      startDate: '2026-12-19',
-      dueDate: '2026-12-28',
-      priority: 'Medium',
-      status: 'Completed',
-      prevStatus: 'In Progress',
-    },
-    {
-      id: 'TF-107',
-      title: 'Deploy Website to Firebase',
-      description: 'Configure firebase.json caching headers, preview channel workflow, and automated production rollout.',
-      assignee: 'Samir Patel',
-      startDate: '2026-12-27',
-      dueDate: '2026-12-31',
-      priority: 'Low',
-      status: 'Pending',
-      prevStatus: 'Pending',
-    },
-    {
-      id: 'TF-108',
-      title: 'Review Application Performance',
-      description: 'Audit Lighthouse metrics, optimize blur GPU compositing layers, and trim redundant Chart.js repaints.',
-      assignee: 'Subramanian M',
-      startDate: '2026-12-15',
-      dueDate: '2026-12-27',
-      priority: 'Medium',
-      status: 'Overdue',
-      prevStatus: 'Overdue',
-    },
+  // Sample templates used only when Admin clicks "Restore Sample Tasks"
+  const SAMPLE_TASK_TEMPLATES = [
+    { id: 'TF-101', title: 'Design Company Website', description: 'Finalize high-contrast SaaS landing page mockups and responsive tokens.', priority: 'High', status: 'Completed', offsetDays: -3 },
+    { id: 'TF-102', title: 'Develop Login Page', description: 'Build email/password auth flow, validation, and session persistence.', priority: 'High', status: 'In Progress', offsetDays: 2 },
+    { id: 'TF-103', title: 'Fix Dashboard UI Bugs', description: 'Resolve chart resize flicker and tighten mobile drawer z-index stacking.', priority: 'High', status: 'In Progress', offsetDays: -2 },
+    { id: 'TF-104', title: 'Build REST API Integration', description: 'Wire task CRUD endpoints with structured error toast reporting.', priority: 'High', status: 'In Progress', offsetDays: 5 },
+    { id: 'TF-105', title: 'Prepare Project Documentation', description: 'Write architecture overview, deployment checklist, and role specs.', priority: 'Medium', status: 'Pending', offsetDays: 7 },
+    { id: 'TF-106', title: 'Test Mobile Responsiveness', description: 'Verify iPhone, Android, and iPad breakpoints for zero horizontal overflow.', priority: 'Medium', status: 'Completed', offsetDays: -1 },
+    { id: 'TF-107', title: 'Deploy Website to Firebase', description: 'Configure firebase.json headers and verify Hosting production rollout.', priority: 'Low', status: 'Pending', offsetDays: 4 },
+    { id: 'TF-108', title: 'Review Application Performance', description: 'Audit Lighthouse metrics and optimize Chart.js rendering.', priority: 'Medium', status: 'Pending', offsetDays: -1 },
   ];
 
   // Application State
   const state = {
+    currentUser: null,   // Firebase Auth user
+    userProfile: null,   // Firestore users/{uid} { uid, name, email, role }
+    employees: [],       // Firestore users where role == 'employee'
     tasks: [],
     prefs: { ...DEFAULT_PREFS },
     activeNav: 'dashboard',
     searchQuery: '',
+    employeeFilter: 'all',
     statusFilter: 'all',
     priorityFilter: 'all',
     sortKey: 'id',
     sortDir: 'asc',
     currentPage: 1,
-    calYear: 2026,
-    calMonth: 11, // 0-indexed -> December
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth(),
     pendingDeleteId: null,
     notifRead: false,
-    charts: {
-      weekly: null,
-      status: null,
-      priority: null,
-    },
+    charts: { weekly: null, status: null, priority: null },
   };
 
-  // DOM Cache
+  let tasksUnsub = null;
+  let employeesUnsub = null;
+  let userDocUnsub = null;
+
   const el = {};
 
   function cacheDom() {
     const ids = [
       'bgImageLayer', 'sidebar', 'sidebarBackdrop', 'sidebarCloseBtn', 'menuToggleBtn',
+      'authOverlay', 'authTabLogin', 'authTabSignup', 'authError', 'loginForm', 'signupForm',
+      'loginEmail', 'loginPassword', 'loginSubmitBtn',
+      'signupName', 'signupEmail', 'signupPassword', 'signupSubmitBtn', 'authLoading',
+      'appShell', 'roleChip',
+      'sidebarAvatar', 'sidebarProfileName', 'sidebarProfileRole', 'sidebarProfileBtn',
+      'topbarAvatar', 'topbarProfileName', 'topbarProfileRole',
+      'popoverAvatar', 'popoverProfileName', 'popoverProfileEmail',
       'topbarTitle', 'topbarSubtitle', 'globalSearchWrap', 'globalSearchInput', 'globalSearchDropdown', 'searchKbd',
       'themeQuickBtn', 'themePopover', 'themePopoverList',
       'notifBtn', 'notifDot', 'notifPopover', 'notifList', 'markNotifReadBtn',
       'helpBtn', 'helpModal', 'closeHelpModalBtn',
-      'profileMenuBtn', 'profilePopover', 'sidebarProfileBtn',
+      'profileMenuBtn', 'profilePopover',
       'view-dashboard', 'view-calendar', 'view-settings',
       'heroTitle', 'heroSubtitle', 'liveDatePill', 'liveDateText', 'createTaskBtn',
       'kpiGrid', 'analyticsSection',
-      'kpiTotal', 'kpiTotalBadge', 'kpiCompleted', 'kpiCompletedBadge',
-      'kpiProgress', 'kpiProgressBadge', 'kpiOverdue', 'kpiOverdueBadge', 'kpiOverdueTrend',
+      'kpiCompleted', 'kpiCompletedBadge', 'kpiProgress', 'kpiProgressBadge',
+      'kpiPending', 'kpiPendingBadge', 'kpiOverdue', 'kpiOverdueBadge', 'kpiOverdueTrend',
       'doughnutTotal', 'sprintCardBtn', 'sprintPctLabel', 'sprintProgressFill', 'sprintSubLabel',
-      'tableTitle', 'tableCountPill', 'tableSearchInput', 'statusFilter', 'priorityFilter',
+      'tableTitle', 'tableCountPill', 'tableSearchInput', 'employeeFilter', 'statusFilter', 'priorityFilter',
       'clearFiltersBtn', 'taskTableBody', 'tableEmptyState', 'emptyResetBtn',
       'tableFooter', 'tableShowingText', 'paginationControls',
       'badge-my-tasks', 'badge-all-tasks', 'badge-in-progress', 'badge-pending', 'badge-completed',
@@ -220,9 +178,12 @@ const tasksCol = collection(db, 'tasks');
       'overlayRange', 'overlayValueLabel', 'settingsBackBtn', 'settingsCloseBtn', 'resetAppearanceBtn',
       'settingsTaskCount', 'settingsThemeKey', 'settingsPersistenceLabel', 'settingsExportBtn', 'settingsResetDataBtn',
       'taskModal', 'taskModalEyebrow', 'taskModalTitle', 'closeTaskModalBtn', 'taskForm',
-      'editingTaskId', 'taskTitleInput', 'titleError', 'taskDescInput', 'taskAssigneeInput',
-      'taskPriorityInput', 'taskStartDateInput', 'taskDueDateInput', 'dueDateError',
-      'taskStatusInput', 'cancelTaskBtn', 'saveTaskBtn',
+      'editingTaskId', 'taskTitleInput', 'titleError', 'taskDescInput',
+      'taskAssigneeSelect', 'assigneeError', 'taskPriorityInput', 'taskStartDateInput',
+      'taskDueDateInput', 'dueDateError', 'taskStatusInput', 'cancelTaskBtn', 'saveTaskBtn',
+      'reportModal', 'reportModalEyebrow', 'reportModalTitle', 'closeReportModalBtn', 'reportForm',
+      'reportTaskDocId', 'reportTaskIdBadge', 'reportTaskDueBadge', 'reportTaskDesc',
+      'reportStatusSelect', 'reportNotesInput', 'cancelReportBtn', 'saveReportBtn',
       'confirmModal', 'confirmTitle', 'confirmMessage', 'cancelConfirmBtn', 'acceptConfirmBtn',
       'toastContainer',
     ];
@@ -231,36 +192,18 @@ const tasksCol = collection(db, 'tasks');
     });
   }
 
-  function cloneTasks(list) {
-    return (list || []).map((t) => ({ ...t }));
+  function isAdmin() {
+    return state.userProfile?.role === 'admin';
   }
 
-  // Persistence Helpers
-  function loadState() {
-    try {
-      const savedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
-      state.tasks = savedTasks ? JSON.parse(savedTasks) : cloneTasks(SAMPLE_TASKS);
-      if (!Array.isArray(state.tasks) || state.tasks.length === 0) state.tasks = cloneTasks(SAMPLE_TASKS);
-      // Migrate legacy demo assignee name to current profile
-      let migrated = false;
-      state.tasks.forEach((t) => {
-        if (t && t.assignee === 'Alex Rivera') {
-          t.assignee = CURRENT_USER;
-          migrated = true;
-        }
-      });
-      if (migrated) saveTasks();
-    } catch {
-      state.tasks = cloneTasks(SAMPLE_TASKS);
-    }
-
+  // Preferences (Appearance stays in localStorage)
+  function loadPrefs() {
     try {
       const savedPrefs = localStorage.getItem(STORAGE_KEYS.PREFS);
       state.prefs = savedPrefs ? { ...DEFAULT_PREFS, ...JSON.parse(savedPrefs) } : { ...DEFAULT_PREFS };
     } catch {
       state.prefs = { ...DEFAULT_PREFS };
     }
-
     try {
       state.notifRead = localStorage.getItem(STORAGE_KEYS.NOTIF_READ) === '1';
     } catch {
@@ -268,15 +211,11 @@ const tasksCol = collection(db, 'tasks');
     }
   }
 
-  function saveTasks() {
-    localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
-  }
-
   function savePrefs() {
     localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify(state.prefs));
   }
 
-  // Utility Helpers
+  // Utilities
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -288,7 +227,7 @@ const tasksCol = collection(db, 'tasks');
 
   function getInitials(name) {
     const parts = String(name || 'U').trim().split(/\s+/);
-    return (parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '');
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
   }
 
   function getAvatarGradient(name) {
@@ -301,9 +240,8 @@ const tasksCol = collection(db, 'tasks');
       'linear-gradient(135deg, #3b82f6, #8b5cf6)',
     ];
     let hash = 0;
-    for (let i = 0; i < String(name).length; i++) {
-      hash = (hash * 31 + name.charCodeAt(i)) % gradients.length;
-    }
+    const s = String(name || '');
+    for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) % gradients.length;
     return gradients[Math.abs(hash) % gradients.length];
   }
 
@@ -315,6 +253,12 @@ const tasksCol = collection(db, 'tasks');
     return `${months[m - 1]} ${String(d).padStart(2, '0')}, ${y}`;
   }
 
+  function addDaysIso(baseIso, offset) {
+    const d = new Date(baseIso + 'T00:00:00');
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   function refreshIcons() {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
       window.lucide.createIcons();
@@ -324,19 +268,14 @@ const tasksCol = collection(db, 'tasks');
   function generateNextTaskId() {
     let maxNum = 100;
     state.tasks.forEach((t) => {
-      const m = String(t.id).match(/(\d+)$/);
+      const m = String(t.id || '').match(/(\d+)$/);
       if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
     });
     return `TF-${maxNum + 1}`;
   }
 
-  // Toast Notifications
   function showToast(message, type = 'success') {
-    const iconMap = {
-      success: 'check-circle-2',
-      error: 'alert-circle',
-      info: 'sparkles',
-    };
+    const iconMap = { success: 'check-circle-2', error: 'alert-circle', info: 'sparkles' };
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.innerHTML = `
@@ -345,21 +284,26 @@ const tasksCol = collection(db, 'tasks');
     `;
     el.toastContainer.appendChild(toast);
     refreshIcons();
-
     setTimeout(() => {
       toast.classList.add('leaving');
       setTimeout(() => toast.remove(), 220);
     }, 3200);
   }
 
-  // Theme & Glass Appearance Application
+  function setPersistenceBadge(text, isError = false) {
+    if (!el.settingsPersistenceLabel) return;
+    el.settingsPersistenceLabel.textContent = text;
+    el.settingsPersistenceLabel.classList.toggle('text-emerald', !isError);
+    el.settingsPersistenceLabel.style.color = isError ? 'var(--amber)' : '';
+  }
+
+  // Appearance / Themes
   function applyAppearance(notify = false) {
     const theme = IT_THEMES.find((t) => t.id === state.prefs.themeId) || IT_THEMES[0];
     state.prefs.themeId = theme.id;
 
     document.documentElement.style.setProperty('--glass-blur', `${state.prefs.blur}px`);
     document.documentElement.style.setProperty('--overlay-opacity', (state.prefs.overlay / 100).toFixed(2));
-
     el.bgImageLayer.style.backgroundImage = `url("${theme.url}"), ${theme.fallback}`;
 
     if (el.blurRange) el.blurRange.value = state.prefs.blur;
@@ -371,14 +315,10 @@ const tasksCol = collection(db, 'tasks');
 
     renderThemeControls();
     savePrefs();
-
-    if (notify) {
-      showToast(`Theme switched to ${theme.name}`, 'info');
-    }
+    if (notify) showToast(`Theme switched to ${theme.name}`, 'info');
   }
 
   function renderThemeControls() {
-    // Quick Popover List
     if (el.themePopoverList) {
       el.themePopoverList.innerHTML = IT_THEMES.map((t) => {
         const active = t.id === state.prefs.themeId;
@@ -394,8 +334,6 @@ const tasksCol = collection(db, 'tasks');
         `;
       }).join('');
     }
-
-    // Settings Visual Gallery
     if (el.settingsThemeGallery) {
       el.settingsThemeGallery.innerHTML = IT_THEMES.map((t) => {
         const active = t.id === state.prefs.themeId;
@@ -414,88 +352,409 @@ const tasksCol = collection(db, 'tasks');
     }
   }
 
-  // Navigation & View Switching
-  const NAV_META = {
-    dashboard: {
-      view: 'dashboard',
-      topbarTitle: 'Dashboard',
-      topbarSubtitle: 'Engineering Sprint Command Center',
-      heroTitle: 'Good Morning! <span class="wave">👋</span>',
-      heroSubtitle: "Here's what's happening with your engineering sprints today.",
-      tableTitle: 'Engineering Tasks',
-      showKpi: true,
-      showAnalytics: true,
-      statusPreset: 'all',
-    },
-    'my-tasks': {
-      view: 'dashboard',
-      topbarTitle: 'My Tasks',
-      topbarSubtitle: `Assigned to ${CURRENT_USER}`,
-      heroTitle: 'My Assigned Tasks',
-      heroSubtitle: `Focused engineering queue assigned directly to ${CURRENT_USER}.`,
-      tableTitle: `Tasks for ${CURRENT_USER}`,
-      showKpi: true,
-      showAnalytics: false,
-      statusPreset: 'all',
-    },
-    'all-tasks': {
-      view: 'dashboard',
-      topbarTitle: 'All Tasks',
-      topbarSubtitle: 'Complete Sprint Backlog',
-      heroTitle: 'All Engineering Tasks',
-      heroSubtitle: 'Full searchable directory across every team member and priority.',
-      tableTitle: 'All Tasks Directory',
-      showKpi: false,
-      showAnalytics: false,
-      statusPreset: 'all',
-    },
-    'in-progress': {
-      view: 'dashboard',
-      topbarTitle: 'In Progress',
-      topbarSubtitle: 'Active Development Stream',
-      heroTitle: 'In Progress Tasks',
-      heroSubtitle: 'Items currently being engineered, reviewed, or integrated.',
-      tableTitle: 'Active In-Progress Queue',
-      showKpi: false,
-      showAnalytics: false,
-      statusPreset: 'In Progress',
-    },
-    pending: {
-      view: 'dashboard',
-      topbarTitle: 'Pending',
-      topbarSubtitle: 'Upcoming & Queued Items',
-      heroTitle: 'Pending Tasks',
-      heroSubtitle: 'Scheduled sprint deliverables waiting to start development.',
-      tableTitle: 'Pending Queue',
-      showKpi: false,
-      showAnalytics: false,
-      statusPreset: 'Pending',
-    },
-    completed: {
-      view: 'dashboard',
-      topbarTitle: 'Completed',
-      topbarSubtitle: 'Shipped & Verified Work',
-      heroTitle: 'Completed Tasks',
-      heroSubtitle: 'Finished tasks delivered during the current release cycle.',
-      tableTitle: 'Shipped Tasks Archive',
-      showKpi: false,
-      showAnalytics: false,
-      statusPreset: 'Completed',
-    },
-    calendar: {
-      view: 'calendar',
-      topbarTitle: 'Calendar',
-      topbarSubtitle: 'Monthly Deadline Timeline',
-    },
-    settings: {
-      view: 'settings',
-      topbarTitle: 'Settings',
-      topbarSubtitle: 'IT Themes, Glass Blur & Data Controls',
-    },
-  };
+  // ============================================================
+  // FIREBASE AUTHENTICATION UI & FLOW
+  // ============================================================
+  function switchAuthTab(mode) {
+    const isLogin = mode === 'login';
+    el.authTabLogin.classList.toggle('active', isLogin);
+    el.authTabLogin.setAttribute('aria-selected', String(isLogin));
+    el.authTabSignup.classList.toggle('active', !isLogin);
+    el.authTabSignup.setAttribute('aria-selected', String(!isLogin));
+    el.loginForm.classList.toggle('hidden', !isLogin);
+    el.signupForm.classList.toggle('hidden', isLogin);
+    showAuthError('');
+  }
+
+  function showAuthError(message) {
+    if (!message) {
+      el.authError.classList.add('hidden');
+      el.authError.textContent = '';
+      return;
+    }
+    el.authError.textContent = message;
+    el.authError.classList.remove('hidden');
+  }
+
+  function friendlyAuthError(err) {
+    const code = err?.code || '';
+    if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+      return 'Invalid email or password. Please try again.';
+    }
+    if (code.includes('email-already-in-use')) {
+      return 'An account with this email already exists. Try signing in instead.';
+    }
+    if (code.includes('weak-password')) {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (code.includes('invalid-email')) {
+      return 'Please enter a valid email address.';
+    }
+    return err?.message || 'Authentication failed. Please try again.';
+  }
+
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    const email = el.loginEmail.value.trim();
+    const password = el.loginPassword.value;
+    if (!email || !password) {
+      showAuthError('Please enter both your email and password.');
+      return;
+    }
+    showAuthError('');
+    el.loginSubmitBtn.disabled = true;
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (err) {
+      console.error('Login error:', err);
+      showAuthError(friendlyAuthError(err));
+    } finally {
+      el.loginSubmitBtn.disabled = false;
+    }
+  }
+
+  async function handleSignupSubmit(e) {
+    e.preventDefault();
+    const name = el.signupName.value.trim();
+    const email = el.signupEmail.value.trim();
+    const password = el.signupPassword.value;
+    if (!name || !email || !password) {
+      showAuthError('Please fill in your full name, email, and password.');
+      return;
+    }
+    if (password.length < 6) {
+      showAuthError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    showAuthError('');
+    el.signupSubmitBtn.disabled = true;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: name });
+      // Always default new signups to "employee" role in Firestore "users" collection
+      await setDoc(doc(db, 'users', cred.user.uid), {
+        uid: cred.user.uid,
+        name,
+        email,
+        role: 'employee',
+        createdAt: Date.now(),
+      });
+      showToast(`Welcome to TASKFLOW, ${name}!`, 'success');
+    } catch (err) {
+      console.error('Signup error:', err);
+      showAuthError(friendlyAuthError(err));
+    } finally {
+      el.signupSubmitBtn.disabled = false;
+    }
+  }
+
+  async function handleSignOut() {
+    cleanupFirestoreListeners();
+    try {
+      await signOut(auth);
+      showToast('Signed out successfully.', 'info');
+    } catch (err) {
+      console.error('Sign out error:', err);
+      showToast('Could not sign out. Try again.', 'error');
+    }
+  }
+
+  function cleanupFirestoreListeners() {
+    if (tasksUnsub) { tasksUnsub(); tasksUnsub = null; }
+    if (employeesUnsub) { employeesUnsub(); employeesUnsub = null; }
+    if (userDocUnsub) { userDocUnsub(); userDocUnsub = null; }
+  }
+
+  function applyRoleToUI() {
+    const profile = state.userProfile;
+    if (!profile) return;
+
+    const admin = profile.role === 'admin';
+    document.body.classList.toggle('role-admin', admin);
+    document.body.classList.toggle('role-employee', !admin);
+
+    const initials = getInitials(profile.name);
+    const roleLabel = admin ? 'Admin / Manager' : 'Employee';
+    const shortRole = admin ? 'Manager' : 'Employee';
+
+    el.sidebarAvatar.textContent = initials;
+    el.sidebarProfileName.textContent = profile.name;
+    el.sidebarProfileRole.textContent = roleLabel;
+
+    el.topbarAvatar.textContent = initials;
+    el.topbarProfileName.textContent = profile.name;
+    el.topbarProfileRole.textContent = shortRole;
+
+    el.popoverAvatar.textContent = initials;
+    el.popoverProfileName.textContent = profile.name;
+    el.popoverProfileEmail.textContent = profile.email;
+
+    el.roleChip.textContent = admin ? 'ADMIN / MANAGER' : 'EMPLOYEE';
+    el.roleChip.classList.toggle('is-admin', admin);
+
+    el.createTaskBtn.classList.toggle('hidden', !admin);
+    el.calendarCreateBtn.classList.toggle('hidden', !admin);
+    el.employeeFilter.classList.toggle('hidden', !admin);
+
+    navigateTo(state.activeNav);
+  }
+
+  function startUserSubscriptions(user) {
+    cleanupFirestoreListeners();
+    const userRef = doc(db, 'users', user.uid);
+
+    // Real-time watch on current user's profile (picks up role updates from Firestore live!)
+    userDocUnsub = onSnapshot(
+      userRef,
+      async (snap) => {
+        if (!snap.exists()) {
+          const fallbackProfile = {
+            uid: user.uid,
+            name: user.displayName || user.email?.split('@')[0] || 'Employee',
+            email: user.email || '',
+            role: 'employee',
+            createdAt: Date.now(),
+          };
+          try {
+            await setDoc(userRef, fallbackProfile);
+          } catch (err) {
+            console.error('Failed to initialize user profile:', err);
+          }
+          state.userProfile = fallbackProfile;
+        } else {
+          const data = snap.data();
+          state.userProfile = {
+            uid: data.uid || user.uid,
+            name: data.name || user.displayName || user.email?.split('@')[0] || 'User',
+            email: data.email || user.email || '',
+            role: data.role === 'admin' ? 'admin' : 'employee',
+          };
+        }
+
+        // Switch screens once profile is ready
+        el.authOverlay.classList.add('hidden');
+        el.appShell.classList.remove('hidden');
+
+        applyRoleToUI();
+        startRoleDataListeners();
+      },
+      (err) => {
+        console.error('User profile snapshot error:', err);
+        showToast('Could not read user profile from Firestore.', 'error');
+      }
+    );
+  }
+
+  function startRoleDataListeners() {
+    if (tasksUnsub) { tasksUnsub(); tasksUnsub = null; }
+    if (employeesUnsub) { employeesUnsub(); employeesUnsub = null; }
+
+    setPersistenceBadge('Connecting...');
+
+    if (isAdmin()) {
+      // Admin: listen to all employees (role == 'employee') for assignment & filter dropdowns
+      const empQuery = query(usersCol, where('role', '==', 'employee'));
+      employeesUnsub = onSnapshot(
+        empQuery,
+        (snap) => {
+          state.employees = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            state.employees.push({
+              uid: data.uid || d.id,
+              name: data.name || data.email || 'Employee',
+              email: data.email || '',
+              role: data.role || 'employee',
+            });
+          });
+          state.employees.sort((a, b) => a.name.localeCompare(b.name));
+          renderEmployeeDropdowns();
+        },
+        (err) => {
+          console.error('Employees listener error:', err);
+        }
+      );
+
+      // Admin: real-time listener for ALL tasks across all employees
+      tasksUnsub = onSnapshot(
+        tasksCol,
+        (snapshot) => {
+          state.tasks = mapTasksSnapshot(snapshot);
+          setPersistenceBadge('Firestore Live');
+          syncAll();
+        },
+        (err) => {
+          console.error('Admin tasks snapshot error:', err);
+          setPersistenceBadge('Sync Error', true);
+          showToast('Firestore sync error — check security rules.', 'error');
+        }
+      );
+    } else {
+      // Employee: real-time listener ONLY for tasks assigned to this employee
+      state.employees = [];
+      state.employeeFilter = 'all';
+      const myTasksQuery = query(tasksCol, where('assignedToUid', '==', state.currentUser.uid));
+      tasksUnsub = onSnapshot(
+        myTasksQuery,
+        (snapshot) => {
+          state.tasks = mapTasksSnapshot(snapshot);
+          setPersistenceBadge('Firestore Live');
+          syncAll();
+        },
+        (err) => {
+          console.error('Employee tasks snapshot error:', err);
+          setPersistenceBadge('Sync Error', true);
+          showToast('Firestore sync error — check security rules.', 'error');
+        }
+      );
+    }
+  }
+
+  function mapTasksSnapshot(snapshot) {
+    const list = [];
+    snapshot.forEach((snapDoc) => {
+      const data = snapDoc.data() || {};
+      list.push({
+        docId: snapDoc.id,
+        id: data.id || snapDoc.id.slice(0, 6).toUpperCase(),
+        title: data.title || 'Untitled Task',
+        description: data.description || '',
+        assignee: data.assignee || 'Unassigned',
+        assignedToUid: data.assignedToUid || '',
+        startDate: data.startDate || getTodayIso(),
+        dueDate: data.dueDate || getTodayIso(),
+        priority: data.priority || 'Medium',
+        status: data.status || 'Pending',
+        employeeReport: data.employeeReport || '',
+        reportUpdatedAt: data.reportUpdatedAt || 0,
+        createdAt: data.createdAt || 0,
+      });
+    });
+    return list;
+  }
+
+  function renderEmployeeDropdowns() {
+    // 1. Task assignment modal dropdown (role == 'employee')
+    if (el.taskAssigneeSelect) {
+      const prev = el.taskAssigneeSelect.value;
+      if (state.employees.length === 0) {
+        el.taskAssigneeSelect.innerHTML = '<option value="">No employees registered yet</option>';
+      } else {
+        el.taskAssigneeSelect.innerHTML =
+          '<option value="">Select an employee...</option>' +
+          state.employees
+            .map((emp) => `<option value="${escapeHtml(emp.uid)}">${escapeHtml(emp.name)} (${escapeHtml(emp.email)})</option>`)
+            .join('');
+        if (prev) el.taskAssigneeSelect.value = prev;
+      }
+    }
+
+    // 2. Report table employee filter dropdown
+    if (el.employeeFilter) {
+      const prev = state.employeeFilter;
+      el.employeeFilter.innerHTML =
+        '<option value="all">All Employees</option>' +
+        state.employees
+          .map((emp) => `<option value="${escapeHtml(emp.uid)}">${escapeHtml(emp.name)}</option>`)
+          .join('');
+      el.employeeFilter.value = prev;
+    }
+  }
+
+  // ============================================================
+  // NAVIGATION & VIEWS
+  // ============================================================
+  function getNavMeta(navId) {
+    const admin = isAdmin();
+    const firstName = (state.userProfile?.name || 'there').split(/\s+/)[0];
+    const map = {
+      dashboard: {
+        view: 'dashboard',
+        topbarTitle: admin ? 'Admin Dashboard' : 'Employee Dashboard',
+        topbarSubtitle: admin ? 'Team Tasks, Assignments & Reports' : 'Your Assigned Tasks & Progress Reports',
+        heroTitle: admin ? `Welcome, ${escapeHtml(firstName)}! <span class="wave">👋</span>` : `Good day, ${escapeHtml(firstName)}! <span class="wave">👋</span>`,
+        heroSubtitle: admin
+          ? 'Assign tasks to employees, track real-time progress, and review submitted reports.'
+          : 'View your assigned tasks, update statuses, and submit progress reports.',
+        tableTitle: admin ? 'All Employee Tasks & Reports' : 'My Assigned Tasks',
+        showKpi: true,
+        showAnalytics: true,
+        statusPreset: 'all',
+      },
+      'my-tasks': {
+        view: 'dashboard',
+        topbarTitle: 'My Tasks',
+        topbarSubtitle: `Assigned to ${state.userProfile?.name || 'you'}`,
+        heroTitle: 'My Assigned Tasks',
+        heroSubtitle: 'Tasks assigned directly to your account.',
+        tableTitle: 'My Task Queue',
+        showKpi: true,
+        showAnalytics: false,
+        statusPreset: 'all',
+      },
+      'all-tasks': {
+        view: 'dashboard',
+        topbarTitle: admin ? 'All Tasks & Reports' : 'Assigned Tasks',
+        topbarSubtitle: admin ? 'Filterable Manager Report View' : 'Your Full Task List',
+        heroTitle: admin ? 'Employee Task Reports' : 'My Assigned Tasks',
+        heroSubtitle: admin
+          ? 'Filter across employees and statuses to inspect submitted progress notes.'
+          : 'Review deadlines and update your task progress.',
+        tableTitle: admin ? 'Manager Report Table' : 'Assigned Task List',
+        showKpi: false,
+        showAnalytics: false,
+        statusPreset: 'all',
+      },
+      'in-progress': {
+        view: 'dashboard',
+        topbarTitle: 'In Progress',
+        topbarSubtitle: 'Active Work Stream',
+        heroTitle: 'In Progress Tasks',
+        heroSubtitle: 'Items currently being worked on.',
+        tableTitle: 'In Progress Queue',
+        showKpi: false,
+        showAnalytics: false,
+        statusPreset: 'In Progress',
+      },
+      pending: {
+        view: 'dashboard',
+        topbarTitle: 'Pending',
+        topbarSubtitle: 'Upcoming & Queued Items',
+        heroTitle: 'Pending Tasks',
+        heroSubtitle: 'Tasks waiting to begin development.',
+        tableTitle: 'Pending Queue',
+        showKpi: false,
+        showAnalytics: false,
+        statusPreset: 'Pending',
+      },
+      completed: {
+        view: 'dashboard',
+        topbarTitle: 'Completed',
+        topbarSubtitle: 'Shipped & Verified Work',
+        heroTitle: 'Completed Tasks',
+        heroSubtitle: 'Finished tasks delivered by the team.',
+        tableTitle: 'Completed Tasks Archive',
+        showKpi: false,
+        showAnalytics: false,
+        statusPreset: 'Completed',
+      },
+      calendar: {
+        view: 'calendar',
+        topbarTitle: 'Calendar',
+        topbarSubtitle: 'Monthly Deadline Timeline',
+      },
+      settings: {
+        view: 'settings',
+        topbarTitle: 'Settings',
+        topbarSubtitle: 'IT Themes, Glass Blur & Data Controls',
+      },
+    };
+    return map[navId] || map.dashboard;
+  }
 
   function navigateTo(navId) {
-    const meta = NAV_META[navId] || NAV_META.dashboard;
+    const meta = getNavMeta(navId);
     state.activeNav = navId;
     state.currentPage = 1;
 
@@ -520,9 +779,7 @@ const tasksCol = collection(db, 'tasks');
       state.statusFilter = meta.statusPreset;
       el.statusFilter.value = meta.statusPreset;
 
-      if (meta.showAnalytics) {
-        requestAnimationFrame(() => updateCharts());
-      }
+      if (meta.showAnalytics) requestAnimationFrame(() => updateCharts());
       renderTable();
     } else if (meta.view === 'calendar') {
       renderCalendar();
@@ -536,7 +793,6 @@ const tasksCol = collection(db, 'tasks');
     refreshIcons();
   }
 
-  // Mobile Sidebar Drawer
   function openSidebarDrawer() {
     el.sidebar.classList.add('open');
     el.sidebarBackdrop.classList.add('open');
@@ -549,7 +805,6 @@ const tasksCol = collection(db, 'tasks');
     document.body.style.overflow = '';
   }
 
-  // Popovers
   function closeAllPopovers() {
     [el.themePopover, el.notifPopover, el.profilePopover].forEach((p) => {
       if (p) p.classList.add('hidden');
@@ -570,8 +825,9 @@ const tasksCol = collection(db, 'tasks');
 
   // Notifications
   function renderNotifications() {
-    const overdue = state.tasks.filter((t) => t.status === 'Overdue');
-    const dueSoon = state.tasks.filter((t) => t.status !== 'Completed' && t.dueDate >= TODAY_ISO && t.dueDate <= '2026-12-31');
+    const today = getTodayIso();
+    const overdue = state.tasks.filter((t) => getEffectiveStatus(t) === 'Overdue');
+    const dueSoon = state.tasks.filter((t) => getEffectiveStatus(t) !== 'Completed' && t.dueDate >= today);
 
     const items = [];
     overdue.forEach((t) => {
@@ -581,19 +837,18 @@ const tasksCol = collection(db, 'tasks');
         time: `Due ${formatDateDisplay(t.dueDate)}`,
       });
     });
-    dueSoon.forEach((t) => {
+    dueSoon.slice(0, 3).forEach((t) => {
       items.push({
         color: 'var(--amber)',
-        text: `<strong>#${escapeHtml(t.id)}</strong> ${escapeHtml(t.title)} is due soon.`,
+        text: `<strong>#${escapeHtml(t.id)}</strong> ${escapeHtml(t.title)} is upcoming.`,
         time: `Due ${formatDateDisplay(t.dueDate)}`,
       });
     });
-
     if (items.length === 0) {
       items.push({
         color: 'var(--emerald)',
-        text: 'All sprint tasks are on schedule. Great engineering pace!',
-        time: 'Just now',
+        text: 'All tasks are on schedule. Great pace!',
+        time: 'Live',
       });
     }
 
@@ -607,71 +862,71 @@ const tasksCol = collection(db, 'tasks');
       </div>
     `).join('');
 
-    const showDot = !state.notifRead && overdue.length > 0;
-    el.notifDot.classList.toggle('hidden', !showDot);
+    el.notifDot.classList.toggle('hidden', state.notifRead || overdue.length === 0);
   }
 
-  // KPI & Sidebar Badge Calculations
-  function updateStatsAndBadges() {
-    const total = state.tasks.length;
-    const completed = state.tasks.filter((t) => t.status === 'Completed').length;
-    const inProgress = state.tasks.filter((t) => t.status === 'In Progress').length;
-    const pending = state.tasks.filter((t) => t.status === 'Pending').length;
-    const overdue = state.tasks.filter((t) => t.status === 'Overdue').length;
-    const myTasks = state.tasks.filter((t) => t.assignee === CURRENT_USER).length;
+  // Summary Stats & Badges (uses getEffectiveStatus so Overdue is auto-calculated!)
+  function getStatusCounts() {
+    const counts = { total: state.tasks.length, Completed: 0, 'In Progress': 0, Pending: 0, Overdue: 0 };
+    state.tasks.forEach((t) => {
+      const eff = getEffectiveStatus(t);
+      if (counts[eff] !== undefined) counts[eff] += 1;
+    });
+    return counts;
+  }
 
+  function updateStatsAndBadges() {
+    const counts = getStatusCounts();
+    const total = counts.total;
     const pct = (n) => (total === 0 ? 0 : Math.round((n / total) * 100));
 
-    el.kpiTotal.textContent = String(total);
-    el.kpiTotalBadge.textContent = total > 0 ? `+${Math.max(4, total * 2)}%` : '0%';
-    el.kpiCompleted.textContent = String(completed);
-    el.kpiCompletedBadge.textContent = `${pct(completed)}%`;
-    el.kpiProgress.textContent = String(inProgress);
-    el.kpiProgressBadge.textContent = `${pct(inProgress)}%`;
-    el.kpiOverdue.textContent = String(overdue);
-    el.kpiOverdueBadge.textContent = `${pct(overdue)}%`;
+    el.kpiCompleted.textContent = String(counts.Completed);
+    el.kpiCompletedBadge.textContent = `${pct(counts.Completed)}%`;
+    el.kpiProgress.textContent = String(counts['In Progress']);
+    el.kpiProgressBadge.textContent = `${pct(counts['In Progress'])}%`;
+    el.kpiPending.textContent = String(counts.Pending);
+    el.kpiPendingBadge.textContent = `${pct(counts.Pending)}%`;
+    el.kpiOverdue.textContent = String(counts.Overdue);
+    el.kpiOverdueBadge.textContent = `${pct(counts.Overdue)}%`;
 
-    el.kpiOverdueTrend.innerHTML = overdue === 0
+    el.kpiOverdueTrend.innerHTML = counts.Overdue === 0
       ? '<i data-lucide="check-circle-2"></i> all clear'
       : '<i data-lucide="trending-down"></i> needs attention';
-    el.kpiOverdueTrend.className = `kpi-trend ${overdue === 0 ? 'trend-up' : 'trend-down'}`;
+    el.kpiOverdueTrend.className = `kpi-trend ${counts.Overdue === 0 ? 'trend-up' : 'trend-down'}`;
 
-    // Sidebar badges
+    const myUid = state.currentUser?.uid || '';
+    const myTasks = state.tasks.filter((t) => t.assignedToUid === myUid).length;
+
     el['badge-my-tasks'].textContent = String(myTasks);
     el['badge-all-tasks'].textContent = String(total);
-    el['badge-in-progress'].textContent = String(inProgress);
-    el['badge-pending'].textContent = String(pending);
-    el['badge-completed'].textContent = String(completed);
+    el['badge-in-progress'].textContent = String(counts['In Progress']);
+    el['badge-pending'].textContent = String(counts.Pending);
+    el['badge-completed'].textContent = String(counts.Completed);
 
-    // Sprint progress bar
-    const sprintPct = pct(completed);
+    const sprintPct = pct(counts.Completed);
     el.sprintPctLabel.textContent = `${sprintPct}%`;
     el.sprintProgressFill.style.width = `${sprintPct}%`;
-    el.sprintSubLabel.textContent = `${completed} / ${total} tasks shipped`;
+    el.sprintSubLabel.textContent = `${counts.Completed} / ${total} tasks shipped`;
 
     if (el.settingsTaskCount) el.settingsTaskCount.textContent = String(total);
     if (el.doughnutTotal) el.doughnutTotal.textContent = String(total);
   }
 
-  // Chart.js Visualizations (Dark Glass Styled)
+  // Chart.js Visualizations
   function initOrUpdateCharts() {
     if (!window.Chart) return;
-
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.font.family = "'Inter', sans-serif";
 
-    const counts = {
-      completed: state.tasks.filter((t) => t.status === 'Completed').length,
-      inProgress: state.tasks.filter((t) => t.status === 'In Progress').length,
-      pending: state.tasks.filter((t) => t.status === 'Pending').length,
-      overdue: state.tasks.filter((t) => t.status === 'Overdue').length,
+    const sc = getStatusCounts();
+    const prioCounts = {
       high: state.tasks.filter((t) => t.priority === 'High').length,
       medium: state.tasks.filter((t) => t.priority === 'Medium').length,
       low: state.tasks.filter((t) => t.priority === 'Low').length,
     };
 
-    const weeklyCompleted = [2, 3, 2, 4, 3, Math.max(1, counts.completed), counts.completed + 1];
-    const weeklyCreated = [3, 2, 4, 3, 5, Math.max(2, counts.inProgress + 1), Math.max(2, counts.pending + 1)];
+    const weeklyCompleted = [1, 2, 2, 3, Math.max(1, sc.Completed), Math.max(0, sc.Completed), sc.Completed];
+    const weeklyCreated = [2, 2, 3, 2, Math.max(1, sc['In Progress'] + 1), Math.max(1, sc.Pending), sc.total];
 
     const sharedTooltip = {
       backgroundColor: 'rgba(15, 23, 42, 0.92)',
@@ -685,14 +940,12 @@ const tasksCol = collection(db, 'tasks');
       bodyFont: { family: "'Inter', sans-serif", size: 12 },
     };
 
-    // 1. Weekly Productivity Line Chart
     const weeklyCtx = document.getElementById('weeklyChart');
     if (weeklyCtx) {
       const ctx2d = weeklyCtx.getContext('2d');
       const cyanGrad = ctx2d.createLinearGradient(0, 0, 0, 220);
       cyanGrad.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
       cyanGrad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
-
       const violetGrad = ctx2d.createLinearGradient(0, 0, 0, 220);
       violetGrad.addColorStop(0, 'rgba(139, 92, 246, 0.25)');
       violetGrad.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
@@ -712,10 +965,7 @@ const tasksCol = collection(db, 'tasks');
                 fill: true,
                 tension: 0.42,
                 pointRadius: 3.5,
-                pointHoverRadius: 6,
                 pointBackgroundColor: '#38bdf8',
-                pointBorderColor: '#0f172a',
-                pointBorderWidth: 2,
               },
               {
                 label: 'Logged',
@@ -727,10 +977,7 @@ const tasksCol = collection(db, 'tasks');
                 fill: true,
                 tension: 0.42,
                 pointRadius: 3,
-                pointHoverRadius: 5,
                 pointBackgroundColor: '#8b5cf6',
-                pointBorderColor: '#0f172a',
-                pointBorderWidth: 2,
               },
             ],
           },
@@ -739,23 +986,12 @@ const tasksCol = collection(db, 'tasks');
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: {
-                position: 'top',
-                align: 'end',
-                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, color: '#cbd5e1', font: { size: 11.5 } },
-              },
+              legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, color: '#cbd5e1', font: { size: 11.5 } } },
               tooltip: sharedTooltip,
             },
             scales: {
-              x: {
-                grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                ticks: { font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' },
-              },
-              y: {
-                beginAtZero: true,
-                grid: { color: 'rgba(255, 255, 255, 0.06)' },
-                ticks: { stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' },
-              },
+              x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' } },
+              y: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.06)' }, ticks: { stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' } },
             },
           },
         });
@@ -766,34 +1002,22 @@ const tasksCol = collection(db, 'tasks');
       }
     }
 
-    // 2. Status Distribution Doughnut Chart
     const statusCtx = document.getElementById('statusChart');
     if (statusCtx) {
-      const statusData = [counts.completed, counts.inProgress, counts.pending, counts.overdue];
+      const statusData = [sc.Completed, sc['In Progress'], sc.Pending, sc.Overdue];
       if (!state.charts.status) {
         state.charts.status = new Chart(statusCtx.getContext('2d'), {
           type: 'doughnut',
           data: {
             labels: ['Completed', 'In Progress', 'Pending', 'Overdue'],
-            datasets: [
-              {
-                data: statusData,
-                backgroundColor: ['#10b981', '#3b82f6', '#64748b', '#f43f5e'],
-                borderColor: 'rgba(15, 23, 42, 0.85)',
-                borderWidth: 3,
-                hoverOffset: 7,
-              },
-            ],
+            datasets: [{ data: statusData, backgroundColor: ['#10b981', '#3b82f6', '#64748b', '#f43f5e'], borderColor: 'rgba(15, 23, 42, 0.85)', borderWidth: 3, hoverOffset: 7 }],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             cutout: '70%',
             plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 12, color: '#cbd5e1', font: { size: 11 } },
-              },
+              legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 12, color: '#cbd5e1', font: { size: 11 } } },
               tooltip: sharedTooltip,
             },
           },
@@ -804,45 +1028,23 @@ const tasksCol = collection(db, 'tasks');
       }
     }
 
-    // 3. Priority Distribution Bar Chart
     const prioCtx = document.getElementById('priorityChart');
     if (prioCtx) {
-      const prioData = [counts.high, counts.medium, counts.low];
+      const prioData = [prioCounts.high, prioCounts.medium, prioCounts.low];
       if (!state.charts.priority) {
         state.charts.priority = new Chart(prioCtx.getContext('2d'), {
           type: 'bar',
           data: {
             labels: ['High', 'Medium', 'Low'],
-            datasets: [
-              {
-                label: 'Tasks',
-                data: prioData,
-                backgroundColor: ['rgba(244, 63, 94, 0.78)', 'rgba(245, 158, 11, 0.78)', 'rgba(16, 185, 129, 0.78)'],
-                borderColor: ['#f43f5e', '#f59e0b', '#10b981'],
-                borderWidth: 1.5,
-                borderRadius: 10,
-                borderSkipped: false,
-                barThickness: 34,
-              },
-            ],
+            datasets: [{ label: 'Tasks', data: prioData, backgroundColor: ['rgba(244, 63, 94, 0.78)', 'rgba(245, 158, 11, 0.78)', 'rgba(16, 185, 129, 0.78)'], borderColor: ['#f43f5e', '#f59e0b', '#10b981'], borderWidth: 1.5, borderRadius: 10, borderSkipped: false, barThickness: 34 }],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: sharedTooltip,
-            },
+            plugins: { legend: { display: false }, tooltip: sharedTooltip },
             scales: {
-              x: {
-                grid: { display: false },
-                ticks: { font: { family: "'JetBrains Mono', monospace", size: 11.5 }, color: '#cbd5e1' },
-              },
-              y: {
-                beginAtZero: true,
-                grid: { color: 'rgba(255, 255, 255, 0.06)' },
-                ticks: { stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' },
-              },
+              x: { grid: { display: false }, ticks: { font: { family: "'JetBrains Mono', monospace", size: 11.5 }, color: '#cbd5e1' } },
+              y: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.06)' }, ticks: { stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 11 }, color: '#94a3b8' } },
             },
           },
         });
@@ -858,11 +1060,12 @@ const tasksCol = collection(db, 'tasks');
   }
 
   // Filtering & Sorting
-  function taskMatchesQuery(t, query) {
-    const rawQ = String(query || '').trim().toLowerCase();
+  function taskMatchesQuery(t, queryStr) {
+    const rawQ = String(queryStr || '').trim().toLowerCase();
     if (!rawQ) return true;
     const q = rawQ.replace(/^#/, '');
-    const hay = `${t.id || ''} #${t.id || ''} ${t.title || ''} ${t.description || ''} ${t.assignee || ''} ${t.priority || ''} ${t.status || ''}`.toLowerCase();
+    const effStatus = getEffectiveStatus(t);
+    const hay = `${t.id || ''} #${t.id || ''} ${t.title || ''} ${t.description || ''} ${t.assignee || ''} ${t.employeeReport || ''} ${t.priority || ''} ${effStatus}`.toLowerCase();
     return hay.includes(rawQ) || hay.includes(q);
   }
 
@@ -872,12 +1075,14 @@ const tasksCol = collection(db, 'tasks');
     const statusRank = { Overdue: 4, 'In Progress': 3, Pending: 2, Completed: 1 };
 
     let list = state.tasks.filter((t) => {
+      const effStatus = getEffectiveStatus(t);
       if (rawQ) {
         if (!taskMatchesQuery(t, rawQ)) return false;
       } else {
-        if (state.activeNav === 'my-tasks' && t.assignee !== CURRENT_USER) return false;
+        if (state.activeNav === 'my-tasks' && t.assignedToUid !== state.currentUser?.uid) return false;
+        if (state.statusFilter !== 'all' && effStatus !== state.statusFilter) return false;
       }
-      if (state.statusFilter !== 'all' && !rawQ && t.status !== state.statusFilter) return false;
+      if (isAdmin() && state.employeeFilter !== 'all' && t.assignedToUid !== state.employeeFilter) return false;
       if (state.priorityFilter !== 'all' && t.priority !== state.priorityFilter) return false;
       return true;
     });
@@ -885,11 +1090,9 @@ const tasksCol = collection(db, 'tasks');
     list.sort((a, b) => {
       let cmp = 0;
       const key = state.sortKey;
-      if (key === 'priority') {
-        cmp = (prioRank[a.priority] || 0) - (prioRank[b.priority] || 0);
-      } else if (key === 'status') {
-        cmp = (statusRank[a.status] || 0) - (statusRank[b.status] || 0);
-      } else if (key === 'id') {
+      if (key === 'priority') cmp = (prioRank[a.priority] || 0) - (prioRank[b.priority] || 0);
+      else if (key === 'status') cmp = (statusRank[getEffectiveStatus(a)] || 0) - (statusRank[getEffectiveStatus(b)] || 0);
+      else if (key === 'id') {
         const na = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0;
         const nb = parseInt(String(b.id).replace(/\D/g, ''), 10) || 0;
         cmp = na - nb;
@@ -902,7 +1105,6 @@ const tasksCol = collection(db, 'tasks');
     return list;
   }
 
-  // Render Task Table
   function renderTable() {
     const filtered = getFilteredTasks();
     const total = filtered.length;
@@ -911,15 +1113,13 @@ const tasksCol = collection(db, 'tasks');
 
     const startIdx = (state.currentPage - 1) * PAGE_SIZE;
     const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+    const admin = isAdmin();
 
     el.tableCountPill.textContent = `${total} ${total === 1 ? 'item' : 'items'}`;
 
-    // Sort indicator classes
     document.querySelectorAll('.task-table th.sortable').forEach((th) => {
       th.classList.remove('sort-asc', 'sort-desc');
-      if (th.dataset.sort === state.sortKey) {
-        th.classList.add(state.sortDir === 'asc' ? 'sort-asc' : 'sort-desc');
-      }
+      if (th.dataset.sort === state.sortKey) th.classList.add(state.sortDir === 'asc' ? 'sort-asc' : 'sort-desc');
     });
 
     if (total === 0) {
@@ -934,19 +1134,61 @@ const tasksCol = collection(db, 'tasks');
     el.tableFooter.classList.remove('hidden');
 
     el.taskTableBody.innerHTML = pageItems.map((t) => {
-      const done = t.status === 'Completed';
-      const prioCls = `priority-${t.priority.toLowerCase()}`;
-      const statusCls = `status-${t.status.toLowerCase().replace(/\s+/g, '-')}`;
-      const isOverdue = t.status === 'Overdue';
+      const effStatus = getEffectiveStatus(t);
+      const done = effStatus === 'Completed';
+      const prioCls = `priority-${String(t.priority || 'medium').toLowerCase()}`;
+      const statusCls = `status-${effStatus.toLowerCase().replace(/\s+/g, '-')}`;
+      const isOverdue = effStatus === 'Overdue';
+      const hasReport = Boolean(t.employeeReport && t.employeeReport.trim());
+
+      const statusCellHtml = admin
+        ? `<span class="pill ${statusCls}">${escapeHtml(effStatus)}</span>`
+        : `
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+            <span class="pill ${statusCls}">${escapeHtml(effStatus)}</span>
+            <select class="status-inline-select" data-action="inline-status" data-doc-id="${escapeHtml(t.docId)}" aria-label="Update status for ${escapeHtml(t.title)}">
+              <option value="Pending" ${t.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option value="In Progress" ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option value="Completed" ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
+            </select>
+          </div>
+        `;
+
+      const reportHtml = `
+        <div class="report-cell">
+          ${hasReport
+            ? `<div class="report-preview" title="${escapeHtml(t.employeeReport)}">${escapeHtml(t.employeeReport)}</div>`
+            : `<div class="report-empty">No report submitted</div>`
+          }
+          <button type="button" class="report-inline-btn" data-action="open-report" data-doc-id="${escapeHtml(t.docId)}">
+            ${admin ? (hasReport ? 'View / Edit Report' : 'Add Note') : (hasReport ? 'Edit Report' : '+ Submit Report')}
+          </button>
+        </div>
+      `;
+
+      const actionsHtml = admin
+        ? `
+          <button type="button" class="action-btn edit" data-action="edit" data-doc-id="${escapeHtml(t.docId)}" title="Edit task" aria-label="Edit task">
+            <i data-lucide="pencil"></i>
+          </button>
+          <button type="button" class="action-btn delete" data-action="delete" data-doc-id="${escapeHtml(t.docId)}" title="Delete task" aria-label="Delete task">
+            <i data-lucide="trash-2"></i>
+          </button>
+        `
+        : `
+          <button type="button" class="action-btn edit" data-action="open-report" data-doc-id="${escapeHtml(t.docId)}" title="Submit progress report" aria-label="Update progress report">
+            <i data-lucide="file-text"></i>
+          </button>
+        `;
 
       return `
-        <tr class="${done ? 'task-row-done' : ''}" data-task-id="${escapeHtml(t.id)}">
+        <tr class="${done ? 'task-row-done' : ''}" data-doc-id="${escapeHtml(t.docId)}">
           <td class="col-check">
             <input
               type="checkbox"
               class="task-check"
               data-action="toggle-complete"
-              data-id="${escapeHtml(t.id)}"
+              data-doc-id="${escapeHtml(t.docId)}"
               ${done ? 'checked' : ''}
               aria-label="Mark ${escapeHtml(t.title)} as completed"
             />
@@ -966,30 +1208,15 @@ const tasksCol = collection(db, 'tasks');
               <span class="assignee-name">${escapeHtml(t.assignee)}</span>
             </div>
           </td>
-          <td>
-            <span class="pill ${prioCls}">
-              <span class="pill-dot"></span>${escapeHtml(t.priority)}
-            </span>
-          </td>
+          <td><span class="pill ${prioCls}"><span class="pill-dot"></span>${escapeHtml(t.priority)}</span></td>
           <td class="due-cell ${isOverdue ? 'overdue-text' : ''}">${formatDateDisplay(t.dueDate)}</td>
-          <td>
-            <span class="pill ${statusCls}">${escapeHtml(t.status)}</span>
-          </td>
-          <td class="col-actions">
-            <div class="row-actions">
-              <button type="button" class="action-btn edit" data-action="edit" data-id="${escapeHtml(t.id)}" title="Edit task" aria-label="Edit ${escapeHtml(t.title)}">
-                <i data-lucide="pencil"></i>
-              </button>
-              <button type="button" class="action-btn delete" data-action="delete" data-id="${escapeHtml(t.id)}" title="Delete task" aria-label="Delete ${escapeHtml(t.title)}">
-                <i data-lucide="trash-2"></i>
-              </button>
-            </div>
-          </td>
+          <td>${statusCellHtml}</td>
+          <td>${reportHtml}</td>
+          <td class="col-actions"><div class="row-actions">${actionsHtml}</div></td>
         </tr>
       `;
     }).join('');
 
-    // Showing range & Pagination
     const endIdx = Math.min(startIdx + PAGE_SIZE, total);
     el.tableShowingText.textContent = `Showing ${startIdx + 1}–${endIdx} of ${total}`;
 
@@ -1003,51 +1230,42 @@ const tasksCol = collection(db, 'tasks');
     refreshIcons();
   }
 
-  // Render Monthly Calendar
+  // Monthly Calendar
   function renderCalendar() {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     el.calMonthTitle.textContent = `${months[state.calMonth]} ${state.calYear}`;
 
+    const today = getTodayIso();
     const firstDay = new Date(state.calYear, state.calMonth, 1).getDay();
     const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
     const prevMonthDays = new Date(state.calYear, state.calMonth, 0).getDate();
 
     const cells = [];
-    // Leading days from previous month
     for (let i = firstDay - 1; i >= 0; i--) {
       const d = prevMonthDays - i;
       const pm = state.calMonth === 0 ? 12 : state.calMonth;
       const py = state.calMonth === 0 ? state.calYear - 1 : state.calYear;
-      const iso = `${py}-${String(pm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, iso, outside: true });
+      cells.push({ day: d, iso: `${py}-${String(pm).padStart(2, '0')}-${String(d).padStart(2, '0')}`, outside: true });
     }
-    // Current month days
     for (let d = 1; d <= daysInMonth; d++) {
-      const iso = `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, iso, outside: false });
+      cells.push({ day: d, iso: `${state.calYear}-${String(state.calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, outside: false });
     }
-    // Trailing days to complete grid
     const remainder = (7 - (cells.length % 7)) % 7;
     for (let d = 1; d <= remainder; d++) {
       const nm = state.calMonth === 11 ? 1 : state.calMonth + 2;
       const ny = state.calMonth === 11 ? state.calYear + 1 : state.calYear;
-      const iso = `${ny}-${String(nm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, iso, outside: true });
+      cells.push({ day: d, iso: `${ny}-${String(nm).padStart(2, '0')}-${String(d).padStart(2, '0')}`, outside: true });
     }
 
     el.calendarGrid.innerHTML = cells.map((cell) => {
-      const isToday = cell.iso === TODAY_ISO;
+      const isToday = cell.iso === today;
       const dayTasks = state.tasks.filter((t) => t.dueDate === cell.iso);
       const chips = dayTasks.slice(0, 3).map((t) => `
-        <div class="cal-event-chip prio-${t.priority.toLowerCase()}" data-cal-task="${escapeHtml(t.id)}" title="#${escapeHtml(t.id)} — ${escapeHtml(t.title)} (${escapeHtml(t.status)})">
+        <div class="cal-event-chip prio-${String(t.priority || 'medium').toLowerCase()}" data-cal-doc="${escapeHtml(t.docId)}" title="#${escapeHtml(t.id)} — ${escapeHtml(t.title)} (${escapeHtml(getEffectiveStatus(t))})">
           #${escapeHtml(t.id)} ${escapeHtml(t.title)}
         </div>
       `).join('');
       const more = dayTasks.length > 3 ? `<div class="cal-event-chip prio-low">+${dayTasks.length - 3} more</div>` : '';
-
       return `
         <div class="cal-day ${cell.outside ? 'outside' : ''} ${isToday ? 'today' : ''}" data-cal-date="${cell.iso}">
           <div class="cal-day-num">
@@ -1058,283 +1276,6 @@ const tasksCol = collection(db, 'tasks');
         </div>
       `;
     }).join('');
-  }
-
-  // Full Re-Render Sync
-  function syncAll() {
-    saveTasks();
-    updateStatsAndBadges();
-    updateCharts();
-    renderTable();
-    renderCalendar();
-    renderNotifications();
-    refreshIcons();
-  }
-
-  // Real-time Firestore listener (auto-seeds sample tasks if collection is empty)
-  let firestoreUnsub = null;
-  let hasSeededCloud = false;
-
-  function setPersistenceBadge(text, isError = false) {
-    if (!el.settingsPersistenceLabel) return;
-    el.settingsPersistenceLabel.textContent = text;
-    el.settingsPersistenceLabel.classList.toggle('text-emerald', !isError);
-    el.settingsPersistenceLabel.style.color = isError ? 'var(--amber)' : '';
-  }
-
-  function startFirestoreSync() {
-    if (firestoreUnsub) return;
-    setPersistenceBadge('Connecting...');
-
-    firestoreUnsub = onSnapshot(
-      tasksCol,
-      async (snapshot) => {
-        // If collection is completely empty on first connect, seed sample engineering tasks once
-        if (snapshot.empty && !hasSeededCloud) {
-          hasSeededCloud = true;
-          try {
-            const batch = writeBatch(db);
-            SAMPLE_TASKS.forEach((task) => {
-              const ref = doc(tasksCol);
-              batch.set(ref, {
-                ...task,
-                createdAt: Date.now(),
-              });
-            });
-            await batch.commit();
-            showToast('Initialized sample tasks in Firebase Firestore.', 'info');
-            return;
-          } catch (err) {
-            console.error('Firestore seed error:', err);
-            setPersistenceBadge('Local Fallback', true);
-            showToast('Could not seed Firestore — check Firestore rules.', 'error');
-            return;
-          }
-        }
-
-        const cloudTasks = [];
-        snapshot.forEach((snapDoc) => {
-          const data = snapDoc.data() || {};
-          cloudTasks.push({
-            docId: snapDoc.id,
-            id: data.id || snapDoc.id.slice(0, 6).toUpperCase(),
-            title: data.title || 'Untitled Task',
-            description: data.description || '',
-            assignee: data.assignee === 'Alex Rivera' ? CURRENT_USER : (data.assignee || CURRENT_USER),
-            startDate: data.startDate || TODAY_ISO,
-            dueDate: data.dueDate || TODAY_ISO,
-            priority: data.priority || 'Medium',
-            status: data.status || 'Pending',
-            prevStatus: data.prevStatus || (data.status === 'Completed' ? 'In Progress' : (data.status || 'Pending')),
-            createdAt: data.createdAt || 0,
-          });
-        });
-
-        state.tasks = cloudTasks;
-        setPersistenceBadge('Firestore Live');
-        syncAll();
-        if (String(state.searchQuery || '').trim()) {
-          renderGlobalSearchDropdown();
-        }
-      },
-      (err) => {
-        console.error('Firestore onSnapshot error:', err);
-        setPersistenceBadge('Offline Cache', true);
-        showToast('Firestore sync error — showing cached tasks.', 'error');
-      }
-    );
-  }
-
-  // Modals: Create / Edit Task
-  function openTaskModal(task = null, presetDueDate = '') {
-    el.titleError.classList.add('hidden');
-    el.dueDateError.classList.add('hidden');
-
-    if (task) {
-      el.taskModalEyebrow.textContent = `EDIT #${task.id}`;
-      el.taskModalTitle.textContent = 'Edit Task';
-      el.editingTaskId.value = task.id;
-      el.taskTitleInput.value = task.title;
-      el.taskDescInput.value = task.description || '';
-      el.taskAssigneeInput.value = task.assignee;
-      el.taskPriorityInput.value = task.priority;
-      el.taskStartDateInput.value = task.startDate || TODAY_ISO;
-      el.taskDueDateInput.value = task.dueDate || TODAY_ISO;
-      el.taskStatusInput.value = task.status;
-    } else {
-      el.taskModalEyebrow.textContent = 'NEW TASK';
-      el.taskModalTitle.textContent = 'Create New Task';
-      el.editingTaskId.value = '';
-      el.taskForm.reset();
-      el.taskAssigneeInput.value = CURRENT_USER;
-      el.taskPriorityInput.value = 'Medium';
-      el.taskStartDateInput.value = TODAY_ISO;
-      el.taskDueDateInput.value = presetDueDate || TODAY_ISO;
-      el.taskStatusInput.value = 'Pending';
-    }
-
-    el.taskModal.classList.remove('hidden');
-    setTimeout(() => el.taskTitleInput.focus(), 60);
-    refreshIcons();
-  }
-
-  function closeTaskModal() {
-    el.taskModal.classList.add('hidden');
-  }
-
-  async function handleTaskSubmit(e) {
-    e.preventDefault();
-    const title = el.taskTitleInput.value.trim();
-    const dueDate = el.taskDueDateInput.value;
-    let valid = true;
-
-    if (!title) {
-      el.titleError.classList.remove('hidden');
-      valid = false;
-    } else {
-      el.titleError.classList.add('hidden');
-    }
-
-    if (!dueDate) {
-      el.dueDateError.classList.remove('hidden');
-      valid = false;
-    } else {
-      el.dueDateError.classList.add('hidden');
-    }
-
-    if (!valid) {
-      showToast('Please fill in the required fields.', 'error');
-      return;
-    }
-
-    const editId = el.editingTaskId.value;
-    const payload = {
-      title,
-      description: el.taskDescInput.value.trim(),
-      assignee: el.taskAssigneeInput.value.trim() || CURRENT_USER,
-      priority: el.taskPriorityInput.value,
-      startDate: el.taskStartDateInput.value || TODAY_ISO,
-      dueDate,
-      status: el.taskStatusInput.value,
-    };
-
-    const submitBtn = el.saveTaskBtn;
-    if (submitBtn) submitBtn.disabled = true;
-
-    try {
-      if (editId) {
-        const existing = state.tasks.find((t) => t.id === editId);
-        if (existing && existing.docId) {
-          await updateDoc(doc(db, 'tasks', existing.docId), payload);
-        } else {
-          // Fallback local update if no docId yet
-          const idx = state.tasks.findIndex((t) => t.id === editId);
-          if (idx !== -1) state.tasks[idx] = { ...state.tasks[idx], ...payload };
-          syncAll();
-        }
-        showToast(`Updated #${editId} — ${title}`, 'success');
-      } else {
-        const newId = generateNextTaskId();
-        const newTask = {
-          id: newId,
-          ...payload,
-          prevStatus: payload.status === 'Completed' ? 'In Progress' : payload.status,
-          createdAt: Date.now(),
-        };
-        await addDoc(tasksCol, newTask);
-        showToast(`Created #${newId} — ${title}`, 'success');
-      }
-      closeTaskModal();
-    } catch (err) {
-      console.error('Firestore save error:', err);
-      showToast('Failed to save task to Firestore. Check connection/rules.', 'error');
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  }
-
-  // Custom Delete Confirmation Modal
-  function openConfirmDelete(taskId) {
-    const task = state.tasks.find((t) => t.id === taskId);
-    if (!task) return;
-    state.pendingDeleteId = taskId;
-    el.confirmTitle.textContent = `Delete #${task.id}?`;
-    el.confirmMessage.textContent = `"${task.title}" will be permanently removed from your workspace.`;
-    el.confirmModal.classList.remove('hidden');
-    refreshIcons();
-  }
-
-  function closeConfirmModal() {
-    state.pendingDeleteId = null;
-    el.confirmModal.classList.add('hidden');
-  }
-
-  async function executeDelete() {
-    if (!state.pendingDeleteId) return;
-    const id = state.pendingDeleteId;
-    const target = state.tasks.find((t) => t.id === id);
-    closeConfirmModal();
-
-    try {
-      if (target && target.docId) {
-        await deleteDoc(doc(db, 'tasks', target.docId));
-      } else {
-        state.tasks = state.tasks.filter((t) => t.id !== id);
-        syncAll();
-      }
-      showToast(`Deleted task #${id}`, 'info');
-    } catch (err) {
-      console.error('Firestore delete error:', err);
-      showToast(`Failed to delete #${id} from Firestore.`, 'error');
-    }
-  }
-
-  // Toggle Complete
-  async function toggleTaskCompleted(taskId, checked) {
-    const task = state.tasks.find((t) => t.id === taskId);
-    if (!task) return;
-
-    const prevStatus = checked
-      ? (task.status !== 'Completed' ? task.status : (task.prevStatus || 'In Progress'))
-      : task.prevStatus;
-    const nextStatus = checked
-      ? 'Completed'
-      : (task.prevStatus && task.prevStatus !== 'Completed' ? task.prevStatus : 'In Progress');
-
-    try {
-      if (task.docId) {
-        await updateDoc(doc(db, 'tasks', task.docId), {
-          status: nextStatus,
-          prevStatus,
-        });
-      } else {
-        task.status = nextStatus;
-        task.prevStatus = prevStatus;
-        syncAll();
-      }
-      showToast(
-        checked ? `Completed #${task.id} — ${task.title}` : `Reopened #${task.id} as ${nextStatus}`,
-        checked ? 'success' : 'info'
-      );
-    } catch (err) {
-      console.error('Firestore toggle error:', err);
-      showToast('Failed to update task status in Firestore.', 'error');
-      renderTable();
-    }
-  }
-
-  // Export JSON & Reset Demo Data
-  function exportTasksJson() {
-    const blob = new Blob([JSON.stringify(state.tasks, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `taskflow-export-${TODAY_ISO}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast('Exported tasks JSON backup.', 'success');
   }
 
   function renderGlobalSearchDropdown() {
@@ -1355,17 +1296,17 @@ const tasksCol = collection(db, 'tasks');
     }
 
     const rows = matches.slice(0, 8).map((t) => {
-      const prioCls = `priority-${t.priority.toLowerCase()}`;
+      const eff = getEffectiveStatus(t);
       return `
-        <button type="button" class="search-result-item" data-search-id="${escapeHtml(t.id)}">
+        <button type="button" class="search-result-item" data-search-doc="${escapeHtml(t.docId)}">
           <div class="search-result-top">
             <span class="task-id">#${escapeHtml(t.id)}</span>
             <span class="search-result-title">${escapeHtml(t.title)}</span>
           </div>
           <div class="search-result-meta">
             <span>${escapeHtml(t.assignee)}</span>
-            <span class="pill ${prioCls}" style="padding: 1px 7px; font-size: 10px;">${escapeHtml(t.priority)}</span>
-            <span>${escapeHtml(t.status)}</span>
+            <span class="pill priority-${t.priority.toLowerCase()}" style="padding: 1px 7px; font-size: 10px;">${escapeHtml(t.priority)}</span>
+            <span>${escapeHtml(eff)}</span>
           </div>
         </button>
       `;
@@ -1384,44 +1325,287 @@ const tasksCol = collection(db, 'tasks');
     if (el.globalSearchDropdown) el.globalSearchDropdown.classList.add('hidden');
   }
 
-  async function resetDemoTasks() {
-    state.currentPage = 1;
-    state.notifRead = false;
-    localStorage.setItem(STORAGE_KEYS.NOTIF_READ, '0');
+  function syncAll() {
+    updateStatsAndBadges();
+    updateCharts();
+    renderTable();
+    renderCalendar();
+    renderNotifications();
+    if (String(state.searchQuery || '').trim()) renderGlobalSearchDropdown();
+    refreshIcons();
+  }
 
+  // ============================================================
+  // MODALS: ADMIN CREATE/EDIT, PROGRESS REPORT, DELETE CONFIRM
+  // ============================================================
+  function openTaskModal(task = null, presetDueDate = '') {
+    if (!isAdmin()) {
+      if (task) openReportModal(task);
+      return;
+    }
+    el.titleError.classList.add('hidden');
+    el.assigneeError.classList.add('hidden');
+    el.dueDateError.classList.add('hidden');
+    renderEmployeeDropdowns();
+
+    const today = getTodayIso();
+    if (task) {
+      el.taskModalEyebrow.textContent = `EDIT #${task.id}`;
+      el.taskModalTitle.textContent = 'Edit Task';
+      el.editingTaskId.value = task.docId;
+      el.taskTitleInput.value = task.title;
+      el.taskDescInput.value = task.description || '';
+      el.taskAssigneeSelect.value = task.assignedToUid || '';
+      el.taskPriorityInput.value = task.priority;
+      el.taskStartDateInput.value = task.startDate || today;
+      el.taskDueDateInput.value = task.dueDate || today;
+      el.taskStatusInput.value = task.status === 'Overdue' ? 'Pending' : task.status;
+    } else {
+      el.taskModalEyebrow.textContent = 'NEW TASK';
+      el.taskModalTitle.textContent = 'Assign New Task';
+      el.editingTaskId.value = '';
+      el.taskForm.reset();
+      el.taskPriorityInput.value = 'Medium';
+      el.taskStartDateInput.value = today;
+      el.taskDueDateInput.value = presetDueDate || today;
+      el.taskStatusInput.value = 'Pending';
+    }
+
+    el.taskModal.classList.remove('hidden');
+    setTimeout(() => el.taskTitleInput.focus(), 60);
+    refreshIcons();
+  }
+
+  function closeTaskModal() {
+    el.taskModal.classList.add('hidden');
+  }
+
+  async function handleTaskSubmit(e) {
+    e.preventDefault();
+    if (!isAdmin()) return;
+
+    const title = el.taskTitleInput.value.trim();
+    const assignedToUid = el.taskAssigneeSelect.value;
+    const dueDate = el.taskDueDateInput.value;
+    let valid = true;
+
+    el.titleError.classList.toggle('hidden', Boolean(title));
+    if (!title) valid = false;
+
+    el.assigneeError.classList.toggle('hidden', Boolean(assignedToUid));
+    if (!assignedToUid) valid = false;
+
+    el.dueDateError.classList.toggle('hidden', Boolean(dueDate));
+    if (!dueDate) valid = false;
+
+    if (!valid) {
+      showToast('Please fill in all required fields.', 'error');
+      return;
+    }
+
+    const emp = state.employees.find((x) => x.uid === assignedToUid);
+    const payload = {
+      title,
+      description: el.taskDescInput.value.trim(),
+      assignedToUid,
+      assignee: emp ? emp.name : 'Employee',
+      priority: el.taskPriorityInput.value,
+      startDate: el.taskStartDateInput.value || getTodayIso(),
+      dueDate,
+      status: el.taskStatusInput.value,
+    };
+
+    const editDocId = el.editingTaskId.value;
+    el.saveTaskBtn.disabled = true;
+    try {
+      if (editDocId) {
+        await updateDoc(doc(db, 'tasks', editDocId), payload);
+        showToast(`Updated task — ${title}`, 'success');
+      } else {
+        const newId = generateNextTaskId();
+        await addDoc(tasksCol, {
+          id: newId,
+          ...payload,
+          employeeReport: '',
+          createdByUid: state.currentUser.uid,
+          createdAt: Date.now(),
+        });
+        showToast(`Assigned #${newId} to ${payload.assignee}`, 'success');
+      }
+      closeTaskModal();
+    } catch (err) {
+      console.error('Save task error:', err);
+      showToast('Failed to save task to Firestore.', 'error');
+    } finally {
+      el.saveTaskBtn.disabled = false;
+    }
+  }
+
+  // Employee Progress Report Modal
+  function openReportModal(task) {
+    if (!task) return;
+    el.reportTaskDocId.value = task.docId;
+    el.reportModalEyebrow.textContent = isAdmin() ? `EMPLOYEE REPORT • ${task.assignee}` : 'MY PROGRESS REPORT';
+    el.reportModalTitle.textContent = task.title;
+    el.reportTaskIdBadge.textContent = `#${task.id}`;
+    const eff = getEffectiveStatus(task);
+    el.reportTaskDueBadge.textContent = `Due ${formatDateDisplay(task.dueDate)}`;
+    el.reportTaskDueBadge.className = `pill status-${eff.toLowerCase().replace(/\s+/g, '-')}`;
+    el.reportTaskDesc.textContent = task.description || 'No description provided.';
+    el.reportStatusSelect.value = task.status === 'Overdue' ? 'Pending' : task.status;
+    el.reportNotesInput.value = task.employeeReport || '';
+    el.reportModal.classList.remove('hidden');
+    setTimeout(() => el.reportNotesInput.focus(), 60);
+    refreshIcons();
+  }
+
+  function closeReportModal() {
+    el.reportModal.classList.add('hidden');
+  }
+
+  async function handleReportSubmit(e) {
+    e.preventDefault();
+    const docId = el.reportTaskDocId.value;
+    if (!docId) return;
+
+    const status = el.reportStatusSelect.value;
+    const employeeReport = el.reportNotesInput.value.trim();
+
+    el.saveReportBtn.disabled = true;
+    try {
+      await updateDoc(doc(db, 'tasks', docId), {
+        status,
+        employeeReport,
+        reportUpdatedAt: Date.now(),
+      });
+      closeReportModal();
+      showToast('Progress report saved to Firestore!', 'success');
+    } catch (err) {
+      console.error('Save report error:', err);
+      showToast('Failed to submit progress report.', 'error');
+    } finally {
+      el.saveReportBtn.disabled = false;
+    }
+  }
+
+  function openConfirmDelete(docId) {
+    const task = state.tasks.find((t) => t.docId === docId);
+    if (!task) return;
+    state.pendingDeleteId = docId;
+    el.confirmTitle.textContent = `Delete #${task.id}?`;
+    el.confirmMessage.textContent = `"${task.title}" will be permanently removed from Firestore.`;
+    el.confirmModal.classList.remove('hidden');
+    refreshIcons();
+  }
+
+  function closeConfirmModal() {
+    state.pendingDeleteId = null;
+    el.confirmModal.classList.add('hidden');
+  }
+
+  async function executeDelete() {
+    if (!state.pendingDeleteId || !isAdmin()) return;
+    const docId = state.pendingDeleteId;
+    closeConfirmModal();
+    try {
+      await deleteDoc(doc(db, 'tasks', docId));
+      showToast('Task deleted from Firestore.', 'info');
+    } catch (err) {
+      console.error('Delete error:', err);
+      showToast('Failed to delete task from Firestore.', 'error');
+    }
+  }
+
+  async function updateTaskStatus(docId, nextStatus) {
+    try {
+      await updateDoc(doc(db, 'tasks', docId), { status: nextStatus });
+      showToast(`Status updated to ${nextStatus}`, 'success');
+    } catch (err) {
+      console.error('Status update error:', err);
+      showToast('Failed to update task status.', 'error');
+      renderTable();
+    }
+  }
+
+  function exportTasksJson() {
+    const blob = new Blob([JSON.stringify(state.tasks, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `taskflow-export-${getTodayIso()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Exported tasks JSON backup.', 'success');
+  }
+
+  async function resetDemoTasks() {
+    if (!isAdmin()) {
+      showToast('Only Admin/Manager accounts can reset tasks.', 'error');
+      return;
+    }
+    const today = getTodayIso();
     try {
       const snap = await getDocs(tasksCol);
       const batch = writeBatch(db);
       snap.forEach((d) => batch.delete(d.ref));
-      SAMPLE_TASKS.forEach((task) => {
+
+      SAMPLE_TASK_TEMPLATES.forEach((tpl, i) => {
+        const emp = state.employees.length > 0
+          ? state.employees[i % state.employees.length]
+          : { uid: state.currentUser.uid, name: state.userProfile.name };
         const ref = doc(tasksCol);
-        batch.set(ref, { ...task, createdAt: Date.now() });
+        batch.set(ref, {
+          id: tpl.id,
+          title: tpl.title,
+          description: tpl.description,
+          assignedToUid: emp.uid,
+          assignee: emp.name,
+          priority: tpl.priority,
+          status: tpl.status,
+          startDate: addDaysIso(today, -5),
+          dueDate: addDaysIso(today, tpl.offsetDays),
+          employeeReport: tpl.status === 'Completed' ? 'Completed and verified in staging.' : '',
+          createdByUid: state.currentUser.uid,
+          createdAt: Date.now(),
+        });
       });
-      hasSeededCloud = true;
+
       await batch.commit();
-      showToast('Restored 8 sample engineering tasks to Firestore.', 'info');
+      showToast('Restored 8 sample tasks across employees.', 'info');
     } catch (err) {
-      console.error('Firestore reset error:', err);
-      showToast('Failed to reset Firestore demo tasks.', 'error');
+      console.error('Reset demo tasks error:', err);
+      showToast('Failed to reset sample tasks.', 'error');
     }
   }
 
   function clearAllFilters() {
     state.searchQuery = '';
+    state.employeeFilter = 'all';
     state.statusFilter = 'all';
     state.priorityFilter = 'all';
     state.currentPage = 1;
     if (el.globalSearchInput) el.globalSearchInput.value = '';
     if (el.tableSearchInput) el.tableSearchInput.value = '';
+    if (el.employeeFilter) el.employeeFilter.value = 'all';
     el.statusFilter.value = 'all';
     el.priorityFilter.value = 'all';
     hideGlobalSearchDropdown();
     renderTable();
   }
 
-  // Event Binding
+  // ============================================================
+  // EVENT BINDINGS
+  // ============================================================
   function bindEvents() {
-    // Sidebar navigation
+    // Auth Tabs & Forms
+    el.authTabLogin.addEventListener('click', () => switchAuthTab('login'));
+    el.authTabSignup.addEventListener('click', () => switchAuthTab('signup'));
+    el.loginForm.addEventListener('submit', handleLoginSubmit);
+    el.signupForm.addEventListener('submit', handleSignupSubmit);
+
+    // Sidebar Nav
     document.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1434,95 +1618,73 @@ const tasksCol = collection(db, 'tasks');
     el.sidebarCloseBtn.addEventListener('click', closeSidebarDrawer);
     el.sidebarBackdrop.addEventListener('click', closeSidebarDrawer);
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 1024 && el.sidebar.classList.contains('open')) {
-        closeSidebarDrawer();
-      }
+      if (window.innerWidth > 1024 && el.sidebar.classList.contains('open')) closeSidebarDrawer();
     });
 
-    // Global & Table Search sync (immediate filtering + live dropdown + restore on empty)
+    // Search (global + table)
     const handleSearchInput = (value, source) => {
       state.searchQuery = value;
       if (source !== 'global' && el.globalSearchInput) el.globalSearchInput.value = value;
       if (source !== 'table' && el.tableSearchInput) el.tableSearchInput.value = value;
       state.currentPage = 1;
-
-      if (source === 'global') {
-        renderGlobalSearchDropdown();
-      } else {
-        hideGlobalSearchDropdown();
-      }
-
-      if (state.activeNav === 'calendar' || state.activeNav === 'settings') {
-        return;
-      }
+      if (source === 'global') renderGlobalSearchDropdown();
+      else hideGlobalSearchDropdown();
+      if (state.activeNav === 'calendar' || state.activeNav === 'settings') return;
       renderTable();
     };
 
     ['input', 'keyup', 'search'].forEach((evt) => {
-      if (el.globalSearchInput) {
-        el.globalSearchInput.addEventListener(evt, (e) => handleSearchInput(e.target.value, 'global'));
-      }
-      if (el.tableSearchInput) {
-        el.tableSearchInput.addEventListener(evt, (e) => handleSearchInput(e.target.value, 'table'));
-      }
+      el.globalSearchInput.addEventListener(evt, (e) => handleSearchInput(e.target.value, 'global'));
+      el.tableSearchInput.addEventListener(evt, (e) => handleSearchInput(e.target.value, 'table'));
     });
 
-    if (el.globalSearchInput) {
-      el.globalSearchInput.addEventListener('focus', () => {
-        if (String(state.searchQuery || '').trim()) renderGlobalSearchDropdown();
-      });
-    }
+    el.globalSearchInput.addEventListener('focus', () => {
+      if (String(state.searchQuery || '').trim()) renderGlobalSearchDropdown();
+    });
 
-    if (el.globalSearchDropdown) {
-      el.globalSearchDropdown.addEventListener('click', (e) => {
-        const item = e.target.closest('[data-search-id]');
-        if (!item) return;
-        const task = state.tasks.find((t) => t.id === item.dataset.searchId);
-        hideGlobalSearchDropdown();
-        if (task) {
-          if (state.activeNav === 'calendar' || state.activeNav === 'settings') {
-            navigateTo('all-tasks');
-          } else {
-            renderTable();
-          }
-          openTaskModal(task);
-        }
-      });
-    }
+    el.globalSearchDropdown.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-search-doc]');
+      if (!item) return;
+      const task = state.tasks.find((t) => t.docId === item.dataset.searchDoc);
+      hideGlobalSearchDropdown();
+      if (task) openReportModal(task);
+    });
 
-    // Engineering Sprint Card button
-    if (el.sprintCardBtn) {
-      el.sprintCardBtn.addEventListener('click', () => {
-        navigateTo('dashboard');
-        state.searchQuery = '';
-        state.priorityFilter = 'all';
-        state.statusFilter = 'In Progress';
-        if (el.globalSearchInput) el.globalSearchInput.value = '';
-        if (el.tableSearchInput) el.tableSearchInput.value = '';
-        if (el.priorityFilter) el.priorityFilter.value = 'all';
-        if (el.statusFilter) el.statusFilter.value = 'In Progress';
-        renderTable();
-        el.tableTitle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        showToast('Showing active Engineering Sprint 14 tasks (In Progress).', 'info');
-      });
-    }
+    // Sprint Card Button
+    el.sprintCardBtn.addEventListener('click', () => {
+      navigateTo('dashboard');
+      state.searchQuery = '';
+      state.priorityFilter = 'all';
+      state.statusFilter = 'In Progress';
+      el.globalSearchInput.value = '';
+      el.tableSearchInput.value = '';
+      el.priorityFilter.value = 'all';
+      el.statusFilter.value = 'In Progress';
+      renderTable();
+      el.tableTitle.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast('Showing active In Progress tasks.', 'info');
+    });
 
+    // Filters
+    el.employeeFilter.addEventListener('change', (e) => {
+      state.employeeFilter = e.target.value;
+      state.currentPage = 1;
+      renderTable();
+    });
     el.statusFilter.addEventListener('change', (e) => {
       state.statusFilter = e.target.value;
       state.currentPage = 1;
       renderTable();
     });
-
     el.priorityFilter.addEventListener('change', (e) => {
       state.priorityFilter = e.target.value;
       state.currentPage = 1;
       renderTable();
     });
-
     el.clearFiltersBtn.addEventListener('click', clearAllFilters);
     el.emptyResetBtn.addEventListener('click', clearAllFilters);
 
-    // KPI Card click quick-filter
+    // KPI Click Quick-Filter
     document.querySelectorAll('[data-kpi-filter]').forEach((card) => {
       card.addEventListener('click', () => {
         const filter = card.dataset.kpiFilter;
@@ -1534,38 +1696,42 @@ const tasksCol = collection(db, 'tasks');
       });
     });
 
-    // Column sorting
+    // Sorting
     document.querySelectorAll('.task-table th.sortable').forEach((th) => {
       th.addEventListener('click', () => {
         const key = th.dataset.sort;
-        if (state.sortKey === key) {
-          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
-        } else {
-          state.sortKey = key;
-          state.sortDir = 'asc';
-        }
+        if (state.sortKey === key) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        else { state.sortKey = key; state.sortDir = 'asc'; }
         renderTable();
       });
     });
 
-    // Table row delegation (checkbox, edit, delete)
+    // Table actions (click & inline status change)
     el.taskTableBody.addEventListener('click', (e) => {
       const target = e.target.closest('[data-action]');
-      if (!target) return;
+      if (!target || target.tagName === 'SELECT') return;
       const action = target.dataset.action;
-      const id = target.dataset.id;
+      const docId = target.dataset.docId;
+      const task = state.tasks.find((t) => t.docId === docId);
 
-      if (action === 'toggle-complete') {
-        toggleTaskCompleted(id, target.checked);
-      } else if (action === 'edit') {
-        const task = state.tasks.find((t) => t.id === id);
-        if (task) openTaskModal(task);
+      if (action === 'toggle-complete' && task) {
+        updateTaskStatus(docId, target.checked ? 'Completed' : 'In Progress');
+      } else if (action === 'edit' && task) {
+        openTaskModal(task);
+      } else if (action === 'open-report' && task) {
+        openReportModal(task);
       } else if (action === 'delete') {
-        openConfirmDelete(id);
+        openConfirmDelete(docId);
       }
     });
 
-    // Pagination delegation
+    el.taskTableBody.addEventListener('change', (e) => {
+      if (e.target.dataset.action === 'inline-status') {
+        updateTaskStatus(e.target.dataset.docId, e.target.value);
+      }
+    });
+
+    // Pagination
     el.paginationControls.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-page]');
       if (!btn || btn.disabled) return;
@@ -1595,7 +1761,6 @@ const tasksCol = collection(db, 'tasks');
       showToast('Notifications marked as read.', 'info');
     });
 
-    // Theme switching delegation (both popover and settings gallery)
     document.addEventListener('click', (e) => {
       const themeBtn = e.target.closest('[data-theme-id]');
       if (themeBtn) {
@@ -1612,83 +1777,68 @@ const tasksCol = collection(db, 'tasks');
         else if (act === 'goto-settings') navigateTo('settings');
         else if (act === 'export-json') exportTasksJson();
         else if (act === 'reset-data') resetDemoTasks();
+        else if (act === 'sign-out') handleSignOut();
         return;
       }
 
-      if (!e.target.closest('.popover-anchor')) {
-        closeAllPopovers();
-      }
-      if (!e.target.closest('#globalSearchWrap')) {
-        hideGlobalSearchDropdown();
-      }
+      if (!e.target.closest('.popover-anchor')) closeAllPopovers();
+      if (!e.target.closest('#globalSearchWrap')) hideGlobalSearchDropdown();
     });
 
-    // Create task triggers
+    // Modals
     el.createTaskBtn.addEventListener('click', () => openTaskModal());
     el.calendarCreateBtn.addEventListener('click', () => openTaskModal());
-
-    // Task modal controls
     el.closeTaskModalBtn.addEventListener('click', closeTaskModal);
     el.cancelTaskBtn.addEventListener('click', closeTaskModal);
     el.taskForm.addEventListener('submit', handleTaskSubmit);
-    el.taskModal.addEventListener('click', (e) => {
-      if (e.target === el.taskModal) closeTaskModal();
-    });
+    el.taskModal.addEventListener('click', (e) => { if (e.target === el.taskModal) closeTaskModal(); });
 
-    // Confirm modal controls
+    el.closeReportModalBtn.addEventListener('click', closeReportModal);
+    el.cancelReportBtn.addEventListener('click', closeReportModal);
+    el.reportForm.addEventListener('submit', handleReportSubmit);
+    el.reportModal.addEventListener('click', (e) => { if (e.target === el.reportModal) closeReportModal(); });
+
     el.cancelConfirmBtn.addEventListener('click', closeConfirmModal);
     el.acceptConfirmBtn.addEventListener('click', executeDelete);
-    el.confirmModal.addEventListener('click', (e) => {
-      if (e.target === el.confirmModal) closeConfirmModal();
-    });
+    el.confirmModal.addEventListener('click', (e) => { if (e.target === el.confirmModal) closeConfirmModal(); });
 
-    // Help modal controls
     el.helpBtn.addEventListener('click', () => {
       closeAllPopovers();
       el.helpModal.classList.remove('hidden');
       refreshIcons();
     });
     el.closeHelpModalBtn.addEventListener('click', () => el.helpModal.classList.add('hidden'));
-    el.helpModal.addEventListener('click', (e) => {
-      if (e.target === el.helpModal) el.helpModal.classList.add('hidden');
-    });
+    el.helpModal.addEventListener('click', (e) => { if (e.target === el.helpModal) el.helpModal.classList.add('hidden'); });
 
-    // Calendar navigation & day clicks
+    // Calendar
     el.calPrevBtn.addEventListener('click', () => {
       state.calMonth -= 1;
-      if (state.calMonth < 0) {
-        state.calMonth = 11;
-        state.calYear -= 1;
-      }
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
       renderCalendar();
     });
     el.calNextBtn.addEventListener('click', () => {
       state.calMonth += 1;
-      if (state.calMonth > 11) {
-        state.calMonth = 0;
-        state.calYear += 1;
-      }
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
       renderCalendar();
     });
     el.calTodayBtn.addEventListener('click', () => {
-      state.calYear = 2026;
-      state.calMonth = 11;
+      const now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
       renderCalendar();
     });
     el.calendarGrid.addEventListener('click', (e) => {
-      const chip = e.target.closest('[data-cal-task]');
+      const chip = e.target.closest('[data-cal-doc]');
       if (chip) {
-        const task = state.tasks.find((t) => t.id === chip.dataset.calTask);
-        if (task) openTaskModal(task);
+        const task = state.tasks.find((t) => t.docId === chip.dataset.calDoc);
+        if (task) isAdmin() ? openTaskModal(task) : openReportModal(task);
         return;
       }
       const dayCell = e.target.closest('[data-cal-date]');
-      if (dayCell) {
-        openTaskModal(null, dayCell.dataset.calDate);
-      }
+      if (dayCell && isAdmin()) openTaskModal(null, dayCell.dataset.calDate);
     });
 
-    // Settings live sliders
+    // Settings
     el.blurRange.addEventListener('input', (e) => {
       state.prefs.blur = parseInt(e.target.value, 10);
       applyAppearance(false);
@@ -1697,41 +1847,33 @@ const tasksCol = collection(db, 'tasks');
       state.prefs.overlay = parseInt(e.target.value, 10);
       applyAppearance(false);
     });
+    el.settingsBackBtn.addEventListener('click', () => navigateTo('dashboard'));
+    el.settingsCloseBtn.addEventListener('click', () => navigateTo('dashboard'));
     el.resetAppearanceBtn.addEventListener('click', () => {
       state.prefs = { ...DEFAULT_PREFS };
       applyAppearance(false);
       showToast('Appearance reset to default glass settings.', 'info');
     });
-    // Settings Exit buttons
-    if (el.settingsBackBtn) {
-      el.settingsBackBtn.addEventListener('click', () => navigateTo('dashboard'));
-    }
-    if (el.settingsCloseBtn) {
-      el.settingsCloseBtn.addEventListener('click', () => navigateTo('dashboard'));
-    }
-
     el.settingsExportBtn.addEventListener('click', exportTasksJson);
     el.settingsResetDataBtn.addEventListener('click', resetDemoTasks);
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
-      const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+      if (!state.currentUser) return;
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         const globalVisible = el.globalSearchInput && el.globalSearchInput.offsetParent !== null;
-        const targetSearch = globalVisible ? el.globalSearchInput : el.tableSearchInput;
-        if (targetSearch) {
-          targetSearch.focus();
-          targetSearch.select();
-        }
+        const target = globalVisible ? el.globalSearchInput : el.tableSearchInput;
+        if (target) { target.focus(); target.select(); }
         return;
       }
 
       if (e.key === 'Escape') {
         const hadOverlay =
           !el.taskModal.classList.contains('hidden') ||
+          !el.reportModal.classList.contains('hidden') ||
           !el.confirmModal.classList.contains('hidden') ||
           !el.helpModal.classList.contains('hidden') ||
           el.sidebar.classList.contains('open') ||
@@ -1742,25 +1884,20 @@ const tasksCol = collection(db, 'tasks');
         closeAllPopovers();
         hideGlobalSearchDropdown();
         closeTaskModal();
+        closeReportModal();
         closeConfirmModal();
         el.helpModal.classList.add('hidden');
         closeSidebarDrawer();
 
-        if (!hadOverlay && state.activeNav === 'settings') {
-          navigateTo('dashboard');
-        }
+        if (!hadOverlay && state.activeNav === 'settings') navigateTo('dashboard');
         return;
       }
 
-      if (!typing && e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!typing && e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && isAdmin()) {
         if (el.taskModal.classList.contains('hidden')) {
           e.preventDefault();
           openTaskModal();
         }
-      }
-
-      if (isMac && el.searchKbd) {
-        el.searchKbd.textContent = '⌘ K';
       }
     });
   }
@@ -1768,25 +1905,38 @@ const tasksCol = collection(db, 'tasks');
   // Bootstrap Application
   function init() {
     cacheDom();
-    loadState();
+    loadPrefs();
+    applyAppearance(false);
 
-    // Platform shortcut badge
     if (/Mac|iPhone|iPad/.test(navigator.platform) && el.searchKbd) {
       el.searchKbd.textContent = '⌘ K';
     }
+    el.liveDateText.textContent = formatDateDisplay(getTodayIso());
 
-    el.liveDateText.textContent = formatDateDisplay(TODAY_ISO);
-
-    applyAppearance(false);
     bindEvents();
-    syncAll();
     refreshIcons();
-    startFirestoreSync();
 
-    // Ensure Lucide & Chart.js render even if module finishes before CDN scripts
+    el.authLoading.classList.remove('hidden');
+    onAuthStateChanged(auth, (user) => {
+      el.authLoading.classList.add('hidden');
+      state.currentUser = user;
+      if (user) {
+        startUserSubscriptions(user);
+      } else {
+        cleanupFirestoreListeners();
+        state.userProfile = null;
+        state.tasks = [];
+        state.employees = [];
+        el.appShell.classList.add('hidden');
+        el.authOverlay.classList.remove('hidden');
+        switchAuthTab('login');
+        refreshIcons();
+      }
+    });
+
     window.addEventListener('load', () => {
       refreshIcons();
-      updateCharts();
+      if (state.currentUser) updateCharts();
     });
   }
 

@@ -32,8 +32,75 @@
   <!-- Mobile Sidebar Backdrop -->
   <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
+  <!-- ===================== AUTHENTICATION SCREEN (LOGIN / SIGNUP) ===================== -->
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-card glass-elevated">
+      <div class="auth-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M4 6.5L12 2L20 6.5V17.5L12 22L4 17.5V6.5Z" stroke="white" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M8.5 11.5L11 14L15.8 9" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">TASKFLOW</span>
+          <span class="brand-tag">ROLE-BASED ENGINEERING OS</span>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true">Sign In</button>
+        <button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <div id="authError" class="auth-error hidden" role="alert"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="loginEmail">Work Email</label>
+          <input type="email" id="loginEmail" class="glass-input" placeholder="you@company.com" autocomplete="email" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" class="glass-input" placeholder="Enter your password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit" id="loginSubmitBtn">
+          <i data-lucide="log-in"></i>
+          <span>Sign In to TASKFLOW</span>
+        </button>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signupForm" class="auth-form hidden" novalidate>
+        <div class="form-group">
+          <label for="signupName">Full Name</label>
+          <input type="text" id="signupName" class="glass-input" placeholder="e.g., Subramanian M" autocomplete="name" required />
+        </div>
+        <div class="form-group">
+          <label for="signupEmail">Work Email</label>
+          <input type="email" id="signupEmail" class="glass-input" placeholder="you@company.com" autocomplete="email" required />
+        </div>
+        <div class="form-group">
+          <label for="signupPassword">Password</label>
+          <input type="password" id="signupPassword" class="glass-input" placeholder="Minimum 6 characters" autocomplete="new-password" required minlength="6" />
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit" id="signupSubmitBtn">
+          <i data-lucide="user-plus"></i>
+          <span>Create Employee Account</span>
+        </button>
+        <p class="auth-note">New accounts default to the <span class="mono">employee</span> role. Admins can elevate a user directly in Firestore (<span class="mono">users/{uid}.role = "admin"</span>).</p>
+      </form>
+
+      <div id="authLoading" class="auth-loading hidden">
+        <span class="auth-spinner"></span>
+        <span>Checking session with Firebase...</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Application Shell -->
-  <div class="app-shell">
+  <div id="appShell" class="app-shell hidden">
     <!-- Fixed Collapsible Sidebar -->
     <aside id="sidebar" class="sidebar glass-panel" aria-label="Primary Navigation">
       <div class="sidebar-header">
@@ -113,10 +180,10 @@
         </button>
 
         <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
-          <div class="avatar avatar-md">SM</div>
+          <div class="avatar avatar-md" id="sidebarAvatar">TF</div>
           <div class="profile-meta">
-            <span class="profile-name">Subramanian M</span>
-            <span class="profile-role">Software Engineer Intern</span>
+            <span class="profile-name" id="sidebarProfileName">Loading...</span>
+            <span class="profile-role" id="sidebarProfileRole">Employee</span>
           </div>
           <i data-lucide="chevrons-up-down" class="profile-chevron"></i>
         </button>
@@ -132,7 +199,10 @@
             <i data-lucide="menu"></i>
           </button>
           <div class="topbar-heading">
-            <span class="topbar-title" id="topbarTitle">Dashboard</span>
+            <div class="topbar-title-row">
+              <span class="topbar-title" id="topbarTitle">Dashboard</span>
+              <span class="role-chip mono" id="roleChip">EMPLOYEE</span>
+            </div>
             <span class="topbar-subtitle" id="topbarSubtitle">Engineering Sprint Command Center</span>
           </div>
         </div>
@@ -189,19 +259,19 @@
           <!-- User Profile Dropdown -->
           <div class="popover-anchor">
             <button id="profileMenuBtn" class="topbar-profile-btn" type="button" aria-haspopup="true" aria-expanded="false">
-              <div class="avatar avatar-sm">SM</div>
+              <div class="avatar avatar-sm" id="topbarAvatar">TF</div>
               <div class="topbar-profile-meta">
-                <span class="topbar-profile-name">Subramanian M</span>
-                <span class="topbar-profile-role">SWE Intern</span>
+                <span class="topbar-profile-name" id="topbarProfileName">Loading...</span>
+                <span class="topbar-profile-role" id="topbarProfileRole">Employee</span>
               </div>
               <i data-lucide="chevron-down" class="topbar-caret"></i>
             </button>
             <div id="profilePopover" class="popover popover-sm glass-elevated hidden" role="menu">
               <div class="profile-popover-head">
-                <div class="avatar avatar-md">SM</div>
+                <div class="avatar avatar-md" id="popoverAvatar">TF</div>
                 <div>
-                  <div class="profile-name">Subramanian M</div>
-                  <div class="profile-email mono">subramanian@taskflow.dev</div>
+                  <div class="profile-name" id="popoverProfileName">Loading...</div>
+                  <div class="profile-email mono" id="popoverProfileEmail">user@taskflow.dev</div>
                 </div>
               </div>
               <div class="popover-divider"></div>
@@ -215,8 +285,11 @@
                 <i data-lucide="download"></i><span>Export Tasks (JSON)</span>
               </button>
               <div class="popover-divider"></div>
-              <button type="button" class="popover-item danger" data-action="reset-data">
+              <button type="button" class="popover-item admin-only" data-action="reset-data">
                 <i data-lucide="rotate-ccw"></i><span>Reset Demo Data</span>
+              </button>
+              <button type="button" class="popover-item danger" data-action="sign-out">
+                <i data-lucide="log-out"></i><span>Sign Out</span>
               </button>
             </div>
           </div>
@@ -245,22 +318,8 @@
             </div>
           </div>
 
-          <!-- KPI Cards (Dashboard primary) -->
+          <!-- KPI Cards (Dashboard Summary Reports: Completed, In Progress, Pending, Overdue) -->
           <div class="kpi-grid" id="kpiGrid">
-            <article class="kpi-card glass-panel" data-kpi-filter="all">
-              <div class="kpi-top">
-                <div class="kpi-icon-box icon-indigo">
-                  <i data-lucide="layers"></i>
-                </div>
-                <span class="kpi-badge badge-indigo mono" id="kpiTotalBadge">+12%</span>
-              </div>
-              <div class="kpi-label">Total Tasks</div>
-              <div class="kpi-value-row">
-                <span class="kpi-value mono" id="kpiTotal">0</span>
-                <span class="kpi-trend trend-up"><i data-lucide="trending-up"></i> active sprint</span>
-              </div>
-            </article>
-
             <article class="kpi-card glass-panel" data-kpi-filter="Completed">
               <div class="kpi-top">
                 <div class="kpi-icon-box icon-emerald">
@@ -268,7 +327,7 @@
                 </div>
                 <span class="kpi-badge badge-emerald mono" id="kpiCompletedBadge">0%</span>
               </div>
-              <div class="kpi-label">Completed Tasks</div>
+              <div class="kpi-label">Completed</div>
               <div class="kpi-value-row">
                 <span class="kpi-value mono" id="kpiCompleted">0</span>
                 <span class="kpi-trend trend-up"><i data-lucide="arrow-up-right"></i> completion rate</span>
@@ -289,6 +348,20 @@
               </div>
             </article>
 
+            <article class="kpi-card glass-panel" data-kpi-filter="Pending">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-indigo">
+                  <i data-lucide="clock"></i>
+                </div>
+                <span class="kpi-badge badge-indigo mono" id="kpiPendingBadge">0%</span>
+              </div>
+              <div class="kpi-label">Pending</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="kpiPending">0</span>
+                <span class="kpi-trend trend-neutral"><i data-lucide="layers"></i> queued items</span>
+              </div>
+            </article>
+
             <article class="kpi-card glass-panel" data-kpi-filter="Overdue">
               <div class="kpi-top">
                 <div class="kpi-icon-box icon-rose">
@@ -296,7 +369,7 @@
                 </div>
                 <span class="kpi-badge badge-rose mono" id="kpiOverdueBadge">0%</span>
               </div>
-              <div class="kpi-label">Overdue Tasks</div>
+              <div class="kpi-label">Overdue</div>
               <div class="kpi-value-row">
                 <span class="kpi-value mono" id="kpiOverdue">0</span>
                 <span class="kpi-trend trend-down" id="kpiOverdueTrend"><i data-lucide="trending-down"></i> needs attention</span>
@@ -362,6 +435,10 @@
                   <input type="text" id="tableSearchInput" placeholder="Filter by title, ID, owner..." aria-label="Filter tasks" />
                 </div>
 
+                <select id="employeeFilter" class="glass-select admin-only" aria-label="Filter by employee">
+                  <option value="all">All Employees</option>
+                </select>
+
                 <select id="statusFilter" class="glass-select" aria-label="Filter by status">
                   <option value="all">All Statuses</option>
                   <option value="Pending">Pending</option>
@@ -411,6 +488,7 @@
                       <span>Status</span>
                       <i data-lucide="arrow-up-down" class="sort-icon"></i>
                     </th>
+                    <th>Employee Report</th>
                     <th class="col-actions">Actions</th>
                   </tr>
                 </thead>
@@ -627,16 +705,11 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="taskAssigneeInput">Assigned Person <span class="req">*</span></label>
-            <input type="text" id="taskAssigneeInput" class="glass-input" list="teamMembersList" placeholder="Select or type name" required />
-            <datalist id="teamMembersList">
-              <option value="Subramanian M"></option>
-              <option value="Maya Chen"></option>
-              <option value="Devon Brooks"></option>
-              <option value="Priya Nair"></option>
-              <option value="Jordan Lee"></option>
-              <option value="Samir Patel"></option>
-            </datalist>
+            <label for="taskAssigneeSelect">Assigned Employee <span class="req">*</span></label>
+            <select id="taskAssigneeSelect" class="glass-input glass-select-full" required>
+              <option value="">Select an employee...</option>
+            </select>
+            <span class="field-error hidden" id="assigneeError">Please select an employee.</span>
           </div>
 
           <div class="form-group">
@@ -668,7 +741,6 @@
             <option value="Pending">Pending</option>
             <option value="In Progress">In Progress</option>
             <option value="Completed">Completed</option>
-            <option value="Overdue">Overdue</option>
           </select>
         </div>
 
@@ -677,6 +749,55 @@
           <button type="submit" class="btn btn-primary" id="saveTaskBtn">
             <i data-lucide="save"></i>
             <span>Save Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== EMPLOYEE PROGRESS REPORT MODAL ===================== -->
+  <div id="reportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+    <div class="modal glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono" id="reportModalEyebrow">PROGRESS REPORT</span>
+          <h2 class="modal-title" id="reportModalTitle">Update Task Report</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeReportModalBtn" aria-label="Close report modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="reportForm" class="modal-form" novalidate>
+        <input type="hidden" id="reportTaskDocId" />
+
+        <div class="report-task-summary">
+          <div class="report-summary-top">
+            <span class="task-id" id="reportTaskIdBadge">#TF-000</span>
+            <span class="pill status-pending" id="reportTaskDueBadge">Due —</span>
+          </div>
+          <p class="report-task-desc" id="reportTaskDesc"></p>
+        </div>
+
+        <div class="form-group">
+          <label for="reportStatusSelect">Task Status</label>
+          <select id="reportStatusSelect" class="glass-input glass-select-full">
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="reportNotesInput">Progress Report / Notes</label>
+          <textarea id="reportNotesInput" class="glass-input glass-textarea" rows="5" placeholder="Describe what you completed, any blockers, PR links, or next steps..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelReportBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveReportBtn">
+            <i data-lucide="send"></i>
+            <span>Save / Submit Report</span>
           </button>
         </div>
       </form>
