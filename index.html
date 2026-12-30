@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TASKFLOW — Engineering Task Management</title>
-  <meta name="description" content="TASKFLOW is a modern SaaS engineering task management platform with IT photo glassmorphism, live sprint analytics, interactive calendar, and real-time persistence." />
+  <title>TASKFLOW OPS — Office Operations Management System</title>
+  <meta name="description" content="TASKFLOW OPS is a dark glassmorphic Office Operations Management System powered by Firebase Auth and real-time Cloud Firestore." />
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,9 +13,6 @@
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
-
-  <!-- Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
 
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="style.css" />
@@ -43,8 +40,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-name">TASKFLOW</span>
-          <span class="brand-tag">ROLE-BASED ENGINEERING OS</span>
+          <span class="brand-name">TASKFLOW OPS</span>
+          <span class="brand-tag">OFFICE OPERATIONS OS</span>
         </div>
       </div>
 
@@ -67,7 +64,7 @@
         </div>
         <button type="submit" class="btn btn-primary auth-submit" id="loginSubmitBtn">
           <i data-lucide="log-in"></i>
-          <span>Sign In to TASKFLOW</span>
+          <span>Sign In to TASKFLOW OPS</span>
         </button>
       </form>
 
@@ -76,6 +73,16 @@
         <div class="form-group">
           <label for="signupName">Full Name</label>
           <input type="text" id="signupName" class="glass-input" placeholder="e.g., Subramanian M" autocomplete="name" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="signupDept">Department</label>
+            <input type="text" id="signupDept" class="glass-input" placeholder="e.g., Engineering" />
+          </div>
+          <div class="form-group">
+            <label for="signupPhone">Phone</label>
+            <input type="tel" id="signupPhone" class="glass-input" placeholder="+91 98765 43210" />
+          </div>
         </div>
         <div class="form-group">
           <label for="signupEmail">Work Email</label>
@@ -89,7 +96,7 @@
           <i data-lucide="user-plus"></i>
           <span>Create Employee Account</span>
         </button>
-        <p class="auth-note">New accounts default to the <span class="mono">employee</span> role. Admins can elevate a user directly in Firestore (<span class="mono">users/{uid}.role = "admin"</span>).</p>
+        <p class="auth-note">New accounts default to <span class="mono">employee</span>. Admins can elevate a user in Firestore (<span class="mono">users/{uid}.role = "admin"</span>).</p>
       </form>
 
       <div id="authLoading" class="auth-loading hidden">
@@ -99,7 +106,7 @@
     </div>
   </div>
 
-  <!-- Main Application Shell -->
+  <!-- ===================== MAIN APPLICATION SHELL ===================== -->
   <div id="appShell" class="app-shell hidden">
     <!-- Fixed Collapsible Sidebar -->
     <aside id="sidebar" class="sidebar glass-panel" aria-label="Primary Navigation">
@@ -112,8 +119,8 @@
             </svg>
           </div>
           <div class="brand-text">
-            <span class="brand-name">TASKFLOW</span>
-            <span class="brand-tag">ENGINEERING OS</span>
+            <span class="brand-name">TASKFLOW OPS</span>
+            <span class="brand-tag">OFFICE OPERATIONS</span>
           </div>
         </a>
         <button id="sidebarCloseBtn" class="icon-btn sidebar-close-btn" type="button" aria-label="Close sidebar">
@@ -122,43 +129,49 @@
       </div>
 
       <nav class="sidebar-nav">
-        <div class="nav-group-label">WORKSPACE</div>
+        <div class="nav-group-label">OPERATIONS</div>
         <button class="nav-item active" type="button" data-nav="dashboard">
           <i data-lucide="layout-dashboard"></i>
           <span>Dashboard</span>
         </button>
-        <button class="nav-item" type="button" data-nav="my-tasks">
-          <i data-lucide="user-check"></i>
-          <span>My Tasks</span>
-          <span class="nav-badge" id="badge-my-tasks">0</span>
-        </button>
-        <button class="nav-item" type="button" data-nav="all-tasks">
-          <i data-lucide="layers"></i>
-          <span>All Tasks</span>
+        <button class="nav-item" type="button" data-nav="tasks">
+          <i data-lucide="check-square"></i>
+          <span id="navTasksLabel">Tasks</span>
           <span class="nav-badge" id="badge-all-tasks">0</span>
         </button>
-
-        <div class="nav-group-label">STATUS VIEWS</div>
-        <button class="nav-item" type="button" data-nav="in-progress">
-          <i data-lucide="loader-circle"></i>
-          <span>In Progress</span>
-          <span class="nav-badge badge-blue" id="badge-in-progress">0</span>
+        <button class="nav-item" type="button" data-nav="teams">
+          <i data-lucide="users-round"></i>
+          <span>Teams</span>
+          <span class="nav-badge badge-blue" id="badge-teams">0</span>
         </button>
-        <button class="nav-item" type="button" data-nav="pending">
-          <i data-lucide="clock"></i>
-          <span>Pending</span>
-          <span class="nav-badge badge-amber" id="badge-pending">0</span>
+        <button class="nav-item" type="button" data-nav="attendance">
+          <i data-lucide="clock-4"></i>
+          <span>Attendance &amp; EOD</span>
         </button>
-        <button class="nav-item" type="button" data-nav="completed">
-          <i data-lucide="check-circle-2"></i>
-          <span>Completed</span>
-          <span class="nav-badge badge-green" id="badge-completed">0</span>
+        <button class="nav-item admin-only" type="button" data-nav="performance">
+          <i data-lucide="bar-chart-3"></i>
+          <span>Performance</span>
         </button>
 
-        <div class="nav-group-label">PLANNING &amp; SYSTEM</div>
+        <div class="nav-group-label">PEOPLE &amp; OFFICE</div>
+        <button class="nav-item" type="button" data-nav="leaves">
+          <i data-lucide="calendar-off"></i>
+          <span>Leave Requests</span>
+          <span class="nav-badge badge-amber" id="badge-pending-leaves">0</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="comms">
+          <i data-lucide="megaphone"></i>
+          <span>Meetings &amp; News</span>
+        </button>
+        <button class="nav-item" type="button" data-nav="directory">
+          <i data-lucide="users"></i>
+          <span>Holidays &amp; Contacts</span>
+        </button>
+
+        <div class="nav-group-label">SYSTEM</div>
         <button class="nav-item" type="button" data-nav="calendar">
           <i data-lucide="calendar-days"></i>
-          <span>Calendar</span>
+          <span>Task Calendar</span>
         </button>
         <button class="nav-item" type="button" data-nav="settings">
           <i data-lucide="sliders-horizontal"></i>
@@ -167,16 +180,16 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="sidebar-sprint-card" id="sprintCardBtn" title="View active engineering sprint tasks">
+        <button type="button" class="sidebar-sprint-card" id="sprintCardBtn" title="View active tasks">
           <div class="sprint-card-top">
             <span class="sprint-dot"></span>
-            <span class="sprint-label">Engineering Sprint 14</span>
+            <span class="sprint-label">Completion Rate</span>
             <span class="sprint-pct mono" id="sprintPctLabel">0%</span>
           </div>
           <div class="sprint-progress-track">
             <div class="sprint-progress-fill" id="sprintProgressFill" style="width: 0%;"></div>
           </div>
-          <div class="sprint-sub mono" id="sprintSubLabel">0 / 0 tasks shipped</div>
+          <div class="sprint-sub mono" id="sprintSubLabel">0 / 0 tasks completed</div>
         </button>
 
         <button type="button" class="sidebar-profile" id="sidebarProfileBtn">
@@ -203,7 +216,7 @@
               <span class="topbar-title" id="topbarTitle">Dashboard</span>
               <span class="role-chip mono" id="roleChip">EMPLOYEE</span>
             </div>
-            <span class="topbar-subtitle" id="topbarSubtitle">Engineering Sprint Command Center</span>
+            <span class="topbar-subtitle" id="topbarSubtitle">Office Operations Command Center</span>
           </div>
         </div>
 
@@ -244,17 +257,12 @@
             </button>
             <div id="notifPopover" class="popover glass-elevated hidden" role="menu" aria-label="Notifications">
               <div class="popover-header">
-                <span class="popover-title">Notifications</span>
+                <span class="popover-title">Alerts &amp; Overdue</span>
                 <button type="button" class="link-btn" id="markNotifReadBtn">Mark read</button>
               </div>
               <div id="notifList" class="notif-list"></div>
             </div>
           </div>
-
-          <!-- Help -->
-          <button id="helpBtn" class="icon-btn" type="button" title="Keyboard Shortcuts &amp; Help" aria-label="Help">
-            <i data-lucide="help-circle"></i>
-          </button>
 
           <!-- User Profile Dropdown -->
           <div class="popover-anchor">
@@ -275,19 +283,13 @@
                 </div>
               </div>
               <div class="popover-divider"></div>
-              <button type="button" class="popover-item" data-action="goto-my-tasks">
-                <i data-lucide="user-check"></i><span>My Assigned Tasks</span>
+              <button type="button" class="popover-item" data-action="goto-attendance">
+                <i data-lucide="clock-4"></i><span>Attendance &amp; EOD</span>
               </button>
               <button type="button" class="popover-item" data-action="goto-settings">
-                <i data-lucide="palette"></i><span>Appearance Settings</span>
-              </button>
-              <button type="button" class="popover-item" data-action="export-json">
-                <i data-lucide="download"></i><span>Export Tasks (JSON)</span>
+                <i data-lucide="palette"></i><span>Appearance &amp; Profile</span>
               </button>
               <div class="popover-divider"></div>
-              <button type="button" class="popover-item admin-only" data-action="reset-data">
-                <i data-lucide="rotate-ccw"></i><span>Reset Demo Data</span>
-              </button>
               <button type="button" class="popover-item danger" data-action="sign-out">
                 <i data-lucide="log-out"></i><span>Sign Out</span>
               </button>
@@ -298,75 +300,108 @@
 
       <!-- Scrollable Workspace Content -->
       <main class="workspace" id="workspace">
-        <!-- ===================== DASHBOARD & TASK VIEWS ===================== -->
-        <section id="view-dashboard" class="view active">
-          <!-- Hero Greeting Header -->
+
+        <!-- ===================== 1B. TEAMS & TEAM TASKS VIEW ===================== -->
+        <section id="view-teams" class="view">
           <div class="page-hero">
             <div>
-              <h1 class="hero-title" id="heroTitle">Good Morning! <span class="wave">👋</span></h1>
-              <p class="hero-subtitle" id="heroSubtitle">Here's what's happening with your engineering sprints today.</p>
+              <h1 class="hero-title" id="teamsHeroTitle">Teams &amp; Team Tasks</h1>
+              <p class="hero-subtitle" id="teamsHeroSubtitle">Organize teams, track overall team progress, and view team-assigned tasks.</p>
             </div>
             <div class="hero-actions">
-              <div class="live-date-pill mono" id="liveDatePill">
-                <i data-lucide="calendar"></i>
-                <span id="liveDateText">Dec 29, 2026</span>
-              </div>
-              <button type="button" class="btn btn-primary" id="createTaskBtn">
+              <button type="button" class="btn btn-secondary admin-only" id="assignTeamTaskBtn">
+                <i data-lucide="list-plus"></i>
+                <span>+ Assign Task to Team</span>
+              </button>
+              <button type="button" class="btn btn-primary admin-only" id="createTeamBtn">
                 <i data-lucide="plus"></i>
-                <span>Create New Task</span>
+                <span>+ Create Team</span>
               </button>
             </div>
           </div>
 
-          <!-- KPI Cards (Dashboard Summary Reports: Completed, In Progress, Pending, Overdue) -->
+          <div id="teamsGrid" class="teams-grid"></div>
+        </section>
+
+        <!-- ===================== 1. DASHBOARD & TASKS VIEW ===================== -->
+        <section id="view-dashboard" class="view active">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title" id="heroTitle">Good Morning! <span class="wave">👋</span></h1>
+              <p class="hero-subtitle" id="heroSubtitle">Here's what's happening across office operations today.</p>
+            </div>
+            <div class="hero-actions">
+              <div class="live-date-pill mono" id="liveDatePill">
+                <i data-lucide="calendar"></i>
+                <span id="liveDateText">—</span>
+              </div>
+              <button type="button" class="btn btn-secondary admin-only" id="exportTasksCsvBtn">
+                <i data-lucide="download"></i>
+                <span>Download CSV</span>
+              </button>
+              <button type="button" class="btn btn-primary" id="createTaskBtn">
+                <i data-lucide="plus"></i>
+                <span id="createTaskBtnLabel">Assign Task</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Employee Quick Attendance Banner (Visible only on Employee Dashboard) -->
+          <article class="quick-att-banner glass-panel employee-only hidden" id="quickAttBanner">
+            <div class="quick-att-info">
+              <div class="quick-att-icon"><i data-lucide="clock-4"></i></div>
+              <div>
+                <div class="quick-att-title" id="quickAttTitle">Today's Shift</div>
+                <div class="quick-att-sub mono" id="quickAttSub">Not checked in yet</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="quickAttGotoBtn">
+              <i data-lucide="arrow-right"></i>
+              <span>Go to Check-In / EOD</span>
+            </button>
+          </article>
+
+          <!-- KPI Cards (Completed, In Progress, Pending, Overdue) -->
           <div class="kpi-grid" id="kpiGrid">
             <article class="kpi-card glass-panel" data-kpi-filter="Completed">
               <div class="kpi-top">
-                <div class="kpi-icon-box icon-emerald">
-                  <i data-lucide="check-circle-2"></i>
-                </div>
+                <div class="kpi-icon-box icon-emerald"><i data-lucide="check-circle-2"></i></div>
                 <span class="kpi-badge badge-emerald mono" id="kpiCompletedBadge">0%</span>
               </div>
               <div class="kpi-label">Completed</div>
               <div class="kpi-value-row">
                 <span class="kpi-value mono" id="kpiCompleted">0</span>
-                <span class="kpi-trend trend-up"><i data-lucide="arrow-up-right"></i> completion rate</span>
+                <span class="kpi-trend trend-up"><i data-lucide="arrow-up-right"></i> done</span>
               </div>
             </article>
 
             <article class="kpi-card glass-panel" data-kpi-filter="In Progress">
               <div class="kpi-top">
-                <div class="kpi-icon-box icon-blue">
-                  <i data-lucide="activity"></i>
-                </div>
+                <div class="kpi-icon-box icon-blue"><i data-lucide="activity"></i></div>
                 <span class="kpi-badge badge-blue mono" id="kpiProgressBadge">0%</span>
               </div>
               <div class="kpi-label">In Progress</div>
               <div class="kpi-value-row">
                 <span class="kpi-value mono" id="kpiProgress">0</span>
-                <span class="kpi-trend trend-neutral"><i data-lucide="zap"></i> in development</span>
+                <span class="kpi-trend trend-neutral"><i data-lucide="zap"></i> active</span>
               </div>
             </article>
 
             <article class="kpi-card glass-panel" data-kpi-filter="Pending">
               <div class="kpi-top">
-                <div class="kpi-icon-box icon-indigo">
-                  <i data-lucide="clock"></i>
-                </div>
+                <div class="kpi-icon-box icon-indigo"><i data-lucide="clock"></i></div>
                 <span class="kpi-badge badge-indigo mono" id="kpiPendingBadge">0%</span>
               </div>
               <div class="kpi-label">Pending</div>
               <div class="kpi-value-row">
                 <span class="kpi-value mono" id="kpiPending">0</span>
-                <span class="kpi-trend trend-neutral"><i data-lucide="layers"></i> queued items</span>
+                <span class="kpi-trend trend-neutral"><i data-lucide="layers"></i> queued</span>
               </div>
             </article>
 
             <article class="kpi-card glass-panel" data-kpi-filter="Overdue">
               <div class="kpi-top">
-                <div class="kpi-icon-box icon-rose">
-                  <i data-lucide="alert-triangle"></i>
-                </div>
+                <div class="kpi-icon-box icon-rose"><i data-lucide="alert-triangle"></i></div>
                 <span class="kpi-badge badge-rose mono" id="kpiOverdueBadge">0%</span>
               </div>
               <div class="kpi-label">Overdue</div>
@@ -377,55 +412,11 @@
             </article>
           </div>
 
-          <!-- Analytics Charts Section -->
-          <div class="analytics-grid" id="analyticsSection">
-            <article class="chart-card chart-card-wide glass-panel">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">Weekly Productivity</h2>
-                  <p class="card-subtitle">Completed vs. newly logged sprint tasks</p>
-                </div>
-                <span class="mono chip-subtle">Last 7 days</span>
-              </div>
-              <div class="chart-wrap">
-                <canvas id="weeklyChart"></canvas>
-              </div>
-            </article>
-
-            <article class="chart-card glass-panel">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">Status Distribution</h2>
-                  <p class="card-subtitle">Live task breakdown</p>
-                </div>
-              </div>
-              <div class="chart-wrap chart-wrap-doughnut">
-                <canvas id="statusChart"></canvas>
-                <div class="doughnut-center" aria-hidden="true">
-                  <span class="doughnut-total mono" id="doughnutTotal">0</span>
-                  <span class="doughnut-caption">TASKS</span>
-                </div>
-              </div>
-            </article>
-
-            <article class="chart-card glass-panel">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">Priority Distribution</h2>
-                  <p class="card-subtitle">Severity &amp; focus levels</p>
-                </div>
-              </div>
-              <div class="chart-wrap">
-                <canvas id="priorityChart"></canvas>
-              </div>
-            </article>
-          </div>
-
           <!-- Task Management Table Card -->
           <article class="table-card glass-panel" id="taskTableCard">
             <div class="table-toolbar">
               <div class="table-title-block">
-                <h2 class="card-title" id="tableTitle">Engineering Tasks</h2>
+                <h2 class="card-title" id="tableTitle">Operations Tasks</h2>
                 <span class="mono table-count-pill" id="tableCountPill">0 items</span>
               </div>
 
@@ -465,9 +456,7 @@
               <table class="task-table">
                 <thead>
                   <tr>
-                    <th class="col-check">
-                      <span class="sr-only">Complete</span>
-                    </th>
+                    <th class="col-check"><span class="sr-only">Complete</span></th>
                     <th class="sortable" data-sort="id">
                       <span>Task ID &amp; Name</span>
                       <i data-lucide="arrow-up-down" class="sort-icon"></i>
@@ -488,7 +477,7 @@
                       <span>Status</span>
                       <i data-lucide="arrow-up-down" class="sort-icon"></i>
                     </th>
-                    <th>Employee Report</th>
+                    <th>Progress Report Note</th>
                     <th class="col-actions">Actions</th>
                   </tr>
                 </thead>
@@ -496,11 +485,8 @@
               </table>
             </div>
 
-            <!-- Empty State -->
             <div id="tableEmptyState" class="empty-state hidden">
-              <div class="empty-icon">
-                <i data-lucide="search-x"></i>
-              </div>
+              <div class="empty-icon"><i data-lucide="search-x"></i></div>
               <h3>No matching tasks found</h3>
               <p>Try adjusting your search keywords or clearing active status/priority filters.</p>
               <button type="button" class="btn btn-secondary" id="emptyResetBtn">
@@ -509,7 +495,6 @@
               </button>
             </div>
 
-            <!-- Table Footer / Pagination -->
             <div class="table-footer" id="tableFooter">
               <span class="mono table-showing" id="tableShowingText">Showing 0–0 of 0</span>
               <div class="pagination" id="paginationControls"></div>
@@ -517,17 +502,457 @@
           </article>
         </section>
 
-        <!-- ===================== CALENDAR VIEW ===================== -->
+        <!-- ===================== 2. ATTENDANCE & DAILY EOD VIEW ===================== -->
+        <section id="view-attendance" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Attendance &amp; Daily EOD</h1>
+              <p class="hero-subtitle" id="attSubtitle">Track daily check-ins, work hours, and end-of-day summaries.</p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-secondary admin-only" id="exportAttendanceCsvBtn">
+                <i data-lucide="download"></i>
+                <span>Download CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Employee Check-In / Check-Out Panel -->
+          <div class="ops-grid-2 employee-only" id="employeeAttendancePanel">
+            <article class="glass-panel ops-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Today's Attendance</h2>
+                  <p class="card-subtitle mono" id="empAttDateLabel">—</p>
+                </div>
+                <span class="pill status-pending" id="empAttStatusPill">Not Checked In</span>
+              </div>
+
+              <div class="att-clock-stats">
+                <div class="att-stat-box">
+                  <span class="att-stat-label">Check In</span>
+                  <span class="att-stat-val mono" id="empCheckInTime">—</span>
+                </div>
+                <div class="att-stat-box">
+                  <span class="att-stat-label">Check Out</span>
+                  <span class="att-stat-val mono" id="empCheckOutTime">—</span>
+                </div>
+                <div class="att-stat-box">
+                  <span class="att-stat-label">Total Hours</span>
+                  <span class="att-stat-val mono text-cyan" id="empTotalHours">0.00 hrs</span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="empEodNoteInput">Daily EOD Note <span style="color:var(--text-muted);font-weight:400;">(What did you finish today?)</span></label>
+                <textarea id="empEodNoteInput" class="glass-input glass-textarea" rows="2" placeholder="Summarize completed work or blockers before checking out..."></textarea>
+              </div>
+
+              <div class="att-actions-row">
+                <button type="button" class="btn btn-primary" id="empCheckInBtn">
+                  <i data-lucide="log-in"></i>
+                  <span>Check In</span>
+                </button>
+                <button type="button" class="btn btn-emerald hidden" id="empCheckOutBtn">
+                  <i data-lucide="log-out"></i>
+                  <span>Submit EOD &amp; Check Out</span>
+                </button>
+                <button type="button" class="btn btn-secondary hidden" id="empSaveEodBtn">
+                  <i data-lucide="save"></i>
+                  <span>Update EOD Note</span>
+                </button>
+              </div>
+            </article>
+
+            <article class="glass-panel ops-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">My Recent Attendance</h2>
+                  <p class="card-subtitle">Your logged shifts and EOD notes</p>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="task-table compact-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>In</th>
+                      <th>Out</th>
+                      <th>Hours</th>
+                      <th>EOD Note</th>
+                    </tr>
+                  </thead>
+                  <tbody id="empAttendanceBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+
+          <!-- Admin Daily Attendance Table -->
+          <article class="table-card glass-panel admin-only" id="adminAttendancePanel">
+            <div class="table-toolbar">
+              <div class="table-title-block">
+                <h2 class="card-title">Team Attendance Log</h2>
+                <span class="mono table-count-pill" id="adminAttCountPill">0 records</span>
+              </div>
+              <div class="table-controls">
+                <input type="date" id="adminAttDateFilter" class="glass-input mono" style="height:38px;width:auto;" aria-label="Filter attendance by date" />
+                <button type="button" class="btn btn-secondary btn-sm" id="adminAttAllDatesBtn">Show All Dates</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="task-table">
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Date</th>
+                    <th>Check In</th>
+                    <th>Check Out</th>
+                    <th>Total Hours</th>
+                    <th>Daily EOD Note</th>
+                  </tr>
+                </thead>
+                <tbody id="adminAttendanceBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== 3. MONTHLY PERFORMANCE (ADMIN ONLY) ===================== -->
+        <section id="view-performance" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Monthly Performance</h1>
+              <p class="hero-subtitle">Auto-calculated KPIs and on-time delivery indicators from Tasks &amp; Attendance.</p>
+            </div>
+            <div class="hero-actions">
+              <input type="month" id="perfMonthInput" class="glass-input mono" style="height:40px;width:auto;" aria-label="Select performance month" />
+              <button type="button" class="btn btn-secondary" id="exportPerfCsvBtn">
+                <i data-lucide="download"></i>
+                <span>Download CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Top Performer Highlight Card -->
+          <article class="top-performer-banner glass-panel" id="topPerformerBanner">
+            <div class="top-perf-left">
+              <div class="kpi-icon-box icon-amber"><i data-lucide="trophy"></i></div>
+              <div>
+                <div class="top-perf-eyebrow mono">TOP PERFORMER OF THE MONTH</div>
+                <div class="top-perf-name-row">
+                  <button type="button" class="perf-emp-link top-perf-name-btn" id="topPerfHighlightName">—</button>
+                  <span class="legend-chip ind-excellent" id="topPerfHighlightBadge">Excellent</span>
+                </div>
+              </div>
+            </div>
+            <div class="top-perf-metrics mono">
+              <div class="top-perf-metric"><span>On-Time</span><strong id="topPerfHighlightOnTime">0%</strong></div>
+              <div class="top-perf-metric"><span>Completed</span><strong id="topPerfHighlightDone">0</strong></div>
+              <div class="top-perf-metric"><span>Work Hours</span><strong id="topPerfHighlightHours">0.00h</strong></div>
+            </div>
+          </article>
+
+          <!-- 4 Performance KPI Summary Cards -->
+          <div class="kpi-grid">
+            <article class="kpi-card glass-panel">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-amber"><i data-lucide="trophy"></i></div>
+                <span class="kpi-badge badge-emerald mono" id="perfTopBadge">—</span>
+              </div>
+              <div class="kpi-label">Top Performer</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value kpi-value-sm" id="perfTopName">—</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-emerald"><i data-lucide="gauge"></i></div>
+                <span class="kpi-badge badge-emerald mono">TARGET ≥85%</span>
+              </div>
+              <div class="kpi-label">On-Time Rate %</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="perfOnTimeRate">0%</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-blue"><i data-lucide="clock"></i></div>
+                <span class="kpi-badge badge-blue mono">PER SHIFT</span>
+              </div>
+              <div class="kpi-label">Avg Work Hours</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="perfAvgHours">0.0h</span>
+              </div>
+            </article>
+
+            <article class="kpi-card glass-panel">
+              <div class="kpi-top">
+                <div class="kpi-icon-box icon-indigo"><i data-lucide="check-circle-2"></i></div>
+                <span class="kpi-badge badge-indigo mono" id="perfTasksRatio">0 / 0</span>
+              </div>
+              <div class="kpi-label">Tasks Completed</div>
+              <div class="kpi-value-row">
+                <span class="kpi-value mono" id="perfTasksDone">0</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- All Employees Performance Table -->
+          <article class="table-card glass-panel">
+            <div class="table-toolbar">
+              <div class="table-title-block">
+                <h2 class="card-title">All Employees Performance</h2>
+                <span class="mono table-count-pill" id="perfMonthLabel">—</span>
+              </div>
+              <div class="perf-legend mono">
+                <span class="legend-chip ind-excellent">≥85% Excellent</span>
+                <span class="legend-chip ind-good">65–84% Good</span>
+                <span class="legend-chip ind-attention">&lt;65% Needs Attention</span>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="task-table">
+                <thead>
+                  <tr>
+                    <th>Employee Name</th>
+                    <th>Tasks Completed</th>
+                    <th>Work Hours</th>
+                    <th>On-Time %</th>
+                    <th>Indicator</th>
+                  </tr>
+                </thead>
+                <tbody id="perfTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== 4. LEAVE REQUESTS VIEW ===================== -->
+        <section id="view-leaves" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Leave Requests</h1>
+              <p class="hero-subtitle" id="leavesSubtitle">Submit leave requests or review pending team requests.</p>
+            </div>
+          </div>
+
+          <div class="ops-grid-2">
+            <!-- Employee-Only Request Leave Form -->
+            <article class="glass-panel ops-card employee-only" id="employeeLeaveFormCard">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Request Leave</h2>
+                  <p class="card-subtitle">Submit a leave request for Admin review</p>
+                </div>
+              </div>
+              <form id="leaveForm" class="modal-form" novalidate>
+                <div class="form-group">
+                  <label for="leaveTypeInput">Leave Type</label>
+                  <select id="leaveTypeInput" class="glass-input glass-select-full">
+                    <option value="Casual">Casual Leave</option>
+                    <option value="Sick">Sick Leave</option>
+                    <option value="Paid">Paid Leave</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="leaveFromInput">From Date <span class="req">*</span></label>
+                    <input type="date" id="leaveFromInput" class="glass-input mono" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="leaveToInput">To Date <span class="req">*</span></label>
+                    <input type="date" id="leaveToInput" class="glass-input mono" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="leaveReasonInput">Reason <span class="req">*</span></label>
+                  <textarea id="leaveReasonInput" class="glass-input glass-textarea" rows="3" placeholder="Brief reason for your leave..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitLeaveBtn">
+                  <i data-lucide="send"></i>
+                  <span>Submit Leave Request</span>
+                </button>
+              </form>
+            </article>
+
+            <!-- Leave Requests List (Employee sees own read-only; Admin sees all with Accept/Reject) -->
+            <article class="table-card glass-panel" id="leaveTableCard">
+              <div class="table-toolbar">
+                <div class="table-title-block">
+                  <h2 class="card-title" id="leaveListTitle">Leave Requests</h2>
+                  <span class="mono table-count-pill" id="leaveCountPill">0 requests</span>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="task-table">
+                  <thead>
+                    <tr>
+                      <th class="admin-only">Employee</th>
+                      <th>Type</th>
+                      <th>Dates</th>
+                      <th>Reason</th>
+                      <th>Status</th>
+                      <th class="admin-only col-actions">Decision</th>
+                    </tr>
+                  </thead>
+                  <tbody id="leaveTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== 5. MEETINGS & ANNOUNCEMENTS VIEW ===================== -->
+        <section id="view-comms" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Meetings &amp; Announcements</h1>
+              <p class="hero-subtitle">Upcoming team meetings and company-wide office announcements.</p>
+            </div>
+          </div>
+
+          <div class="ops-grid-2">
+            <!-- Upcoming Meetings -->
+            <article class="glass-panel ops-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Upcoming Meetings</h2>
+                  <p class="card-subtitle">Scheduled syncs &amp; video links</p>
+                </div>
+              </div>
+
+              <form id="meetingForm" class="inline-ops-form admin-only" novalidate>
+                <input type="hidden" id="editingMeetingId" />
+                <div class="form-row">
+                  <input type="text" id="meetingTitleInput" class="glass-input" placeholder="Meeting title" required />
+                  <input type="url" id="meetingLinkInput" class="glass-input" placeholder="https://meet.google.com/..." />
+                </div>
+                <div class="form-row">
+                  <input type="date" id="meetingDateInput" class="glass-input mono" required />
+                  <input type="time" id="meetingTimeInput" class="glass-input mono" required />
+                </div>
+                <div class="att-actions-row">
+                  <button type="submit" class="btn btn-primary btn-sm" id="meetingSubmitBtn">
+                    <i data-lucide="plus"></i>
+                    <span>Add Meeting</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="meetingCancelEditBtn">Cancel</button>
+                </div>
+              </form>
+
+              <div id="meetingsList" class="ops-list"></div>
+            </article>
+
+            <!-- Office Announcements -->
+            <article class="glass-panel ops-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Company Announcements</h2>
+                  <p class="card-subtitle">Official notices &amp; updates</p>
+                </div>
+              </div>
+
+              <form id="announcementForm" class="inline-ops-form admin-only" novalidate>
+                <input type="hidden" id="editingAnnId" />
+                <div class="form-row">
+                  <input type="text" id="annTitleInput" class="glass-input" placeholder="Announcement headline" required />
+                  <select id="annPriorityInput" class="glass-input glass-select-full">
+                    <option value="Normal">Normal</option>
+                    <option value="Important">Important</option>
+                  </select>
+                </div>
+                <textarea id="annMessageInput" class="glass-input glass-textarea" rows="2" placeholder="Write announcement details..." required></textarea>
+                <div class="att-actions-row">
+                  <button type="submit" class="btn btn-primary btn-sm" id="annSubmitBtn">
+                    <i data-lucide="megaphone"></i>
+                    <span>Post Announcement</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="annCancelEditBtn">Cancel</button>
+                </div>
+              </form>
+
+              <div id="announcementsList" class="ops-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== 6. HOLIDAY CALENDAR & CONTACTS DIRECTORY ===================== -->
+        <section id="view-directory" class="view">
+          <div class="page-hero">
+            <div>
+              <h1 class="hero-title">Holidays &amp; Contacts Directory</h1>
+              <p class="hero-subtitle">Official office holiday calendar and team contact information.</p>
+            </div>
+          </div>
+
+          <div class="ops-grid-2">
+            <!-- Holiday Calendar -->
+            <article class="glass-panel ops-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Office Holiday Calendar</h2>
+                  <p class="card-subtitle">Upcoming company holidays</p>
+                </div>
+              </div>
+
+              <form id="holidayForm" class="inline-ops-form admin-only" novalidate>
+                <input type="hidden" id="editingHolidayId" />
+                <div class="form-row">
+                  <input type="date" id="holidayDateInput" class="glass-input mono" required />
+                  <input type="text" id="holidayNameInput" class="glass-input" placeholder="Holiday name (e.g., Republic Day)" required />
+                </div>
+                <div class="att-actions-row">
+                  <button type="submit" class="btn btn-primary btn-sm" id="holidaySubmitBtn">
+                    <i data-lucide="plus"></i>
+                    <span>Add Holiday</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="holidayCancelEditBtn">Cancel</button>
+                </div>
+              </form>
+
+              <div id="holidaysList" class="ops-list"></div>
+            </article>
+
+            <!-- Contacts Directory -->
+            <article class="table-card glass-panel">
+              <div class="table-toolbar">
+                <div class="table-title-block">
+                  <h2 class="card-title">Team Contacts Directory</h2>
+                  <span class="mono table-count-pill" id="directoryCountPill">0 members</span>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="task-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Team</th>
+                      <th>Department / Role</th>
+                      <th>Email</th>
+                      <th>Phone Number</th>
+                    </tr>
+                  </thead>
+                  <tbody id="directoryTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ===================== 7. CALENDAR VIEW ===================== -->
         <section id="view-calendar" class="view">
           <div class="page-hero">
             <div>
-              <h1 class="hero-title">Sprint Calendar</h1>
+              <h1 class="hero-title">Task Calendar</h1>
               <p class="hero-subtitle">Visualize task deadlines across the month, color-coded by priority.</p>
             </div>
             <div class="hero-actions">
               <button type="button" class="btn btn-primary" id="calendarCreateBtn">
                 <i data-lucide="plus"></i>
-                <span>Create New Task</span>
+                <span id="calendarCreateBtnLabel">Assign Task</span>
               </button>
             </div>
           </div>
@@ -558,12 +983,12 @@
           </article>
         </section>
 
-        <!-- ===================== SETTINGS VIEW ===================== -->
+        <!-- ===================== 8. SETTINGS VIEW ===================== -->
         <section id="view-settings" class="view">
           <div class="page-hero">
             <div>
-              <h1 class="hero-title">Appearance &amp; Settings</h1>
-              <p class="hero-subtitle">Customize your IT photo backdrop, glass blur intensity, and overlay readability in real time.</p>
+              <h1 class="hero-title">Appearance &amp; Profile</h1>
+              <p class="hero-subtitle">Update your contact details, IT photo backdrop, and glassmorphism contrast.</p>
             </div>
             <div class="hero-actions">
               <button type="button" class="btn btn-secondary" id="settingsBackBtn">
@@ -574,23 +999,32 @@
                 <i data-lucide="rotate-ccw"></i>
                 <span>Reset Defaults</span>
               </button>
-              <button type="button" class="icon-btn" id="settingsCloseBtn" title="Close Settings (Esc)" aria-label="Close Settings and return to Dashboard">
-                <i data-lucide="x"></i>
-              </button>
             </div>
           </div>
 
           <div class="settings-grid">
-            <!-- Theme Gallery -->
-            <article class="settings-card settings-card-full glass-panel">
+            <!-- Profile Contact Card -->
+            <article class="settings-card glass-panel">
               <div class="card-header">
                 <div>
-                  <h2 class="card-title">IT Background Photo Themes</h2>
-                  <p class="card-subtitle">Click any theme card below to instantly update the full-bleed background photograph.</p>
+                  <h2 class="card-title">My Directory Profile</h2>
+                  <p class="card-subtitle">Shown in the team Contacts Directory</p>
                 </div>
-                <span class="mono chip-subtle" id="activeThemeBadge">Cyber Server Matrix</span>
               </div>
-              <div class="theme-gallery" id="settingsThemeGallery"></div>
+              <form id="profileUpdateForm" class="modal-form" novalidate>
+                <div class="form-group">
+                  <label for="profileDeptInput">Department</label>
+                  <input type="text" id="profileDeptInput" class="glass-input" placeholder="e.g., Engineering, Operations" />
+                </div>
+                <div class="form-group">
+                  <label for="profilePhoneInput">Phone Number</label>
+                  <input type="tel" id="profilePhoneInput" class="glass-input" placeholder="+91 98765 43210" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" id="saveProfileBtn">
+                  <i data-lucide="save"></i>
+                  <span>Save Contact Info</span>
+                </button>
+              </form>
             </article>
 
             <!-- Live Glass Controls -->
@@ -598,7 +1032,7 @@
               <div class="card-header">
                 <div>
                   <h2 class="card-title">Glassmorphism Controls</h2>
-                  <p class="card-subtitle">Fine-tune frosted glass depth and backdrop contrast for your display.</p>
+                  <p class="card-subtitle">Fine-tune frosted glass depth and backdrop contrast.</p>
                 </div>
               </div>
 
@@ -608,67 +1042,27 @@
                   <span class="mono slider-value" id="blurValueLabel">18px</span>
                 </div>
                 <input type="range" id="blurRange" class="glass-range" min="4" max="36" step="1" value="18" />
-                <div class="slider-ticks mono"><span>4px Subtle</span><span>18px Default</span><span>36px Deep</span></div>
               </div>
 
               <div class="slider-group">
                 <div class="slider-header">
-                  <label for="overlayRange"><i data-lucide="sun-moon"></i> Backdrop Darkness / Overlay Opacity</label>
+                  <label for="overlayRange"><i data-lucide="sun-moon"></i> Backdrop Darkness</label>
                   <span class="mono slider-value" id="overlayValueLabel">62%</span>
                 </div>
                 <input type="range" id="overlayRange" class="glass-range" min="25" max="88" step="1" value="62" />
-                <div class="slider-ticks mono"><span>25% Vivid</span><span>62% Balanced</span><span>88% High Contrast</span></div>
-              </div>
-
-              <div class="preview-glass-sample">
-                <div class="sample-pill mono">LIVE PREVIEW</div>
-                <h3>Frosted Panel Contrast Check</h3>
-                <p>Primary text (#F8FAFC) and slate metadata (#94A3B8) stay sharp across every background photo.</p>
               </div>
             </article>
 
-            <!-- Workspace Data Management -->
-            <article class="settings-card glass-panel">
+            <!-- Theme Gallery -->
+            <article class="settings-card settings-card-full glass-panel">
               <div class="card-header">
                 <div>
-                  <h2 class="card-title">Workspace Data</h2>
-                  <p class="card-subtitle">Manage local browser storage, backups, and demo engineering records.</p>
+                  <h2 class="card-title">IT Background Photo Themes</h2>
+                  <p class="card-subtitle">Click any theme card below to update the full-bleed background photograph.</p>
                 </div>
+                <span class="mono chip-subtle" id="activeThemeBadge">Cyber Server Matrix</span>
               </div>
-
-              <div class="storage-summary">
-                <div class="storage-stat">
-                  <span class="storage-label">Stored Tasks</span>
-                  <span class="storage-num mono" id="settingsTaskCount">8</span>
-                </div>
-                <div class="storage-stat">
-                  <span class="storage-label">Persistence</span>
-                  <span class="storage-num mono text-emerald" id="settingsPersistenceLabel">Firestore</span>
-                </div>
-                <div class="storage-stat">
-                  <span class="storage-label">Active Theme</span>
-                  <span class="storage-num mono" id="settingsThemeKey">cyber-server</span>
-                </div>
-              </div>
-
-              <div class="settings-actions-list">
-                <button type="button" class="settings-action-row" id="settingsExportBtn">
-                  <div class="action-icon icon-indigo"><i data-lucide="download"></i></div>
-                  <div class="action-text">
-                    <strong>Export Tasks as JSON</strong>
-                    <span>Download a clean backup of all tasks and metadata.</span>
-                  </div>
-                  <i data-lucide="chevron-right"></i>
-                </button>
-                <button type="button" class="settings-action-row danger-row" id="settingsResetDataBtn">
-                  <div class="action-icon icon-rose"><i data-lucide="database-backup"></i></div>
-                  <div class="action-text">
-                    <strong>Restore Sample Engineering Tasks</strong>
-                    <span>Reset the task list back to the original 8 demo items.</span>
-                  </div>
-                  <i data-lucide="chevron-right"></i>
-                </button>
-              </div>
+              <div class="theme-gallery" id="settingsThemeGallery"></div>
             </article>
           </div>
         </section>
@@ -682,7 +1076,7 @@
       <div class="modal-header">
         <div>
           <span class="modal-eyebrow mono" id="taskModalEyebrow">NEW TASK</span>
-          <h2 class="modal-title" id="taskModalTitle">Create New Task</h2>
+          <h2 class="modal-title" id="taskModalTitle">Assign New Task</h2>
         </div>
         <button type="button" class="icon-btn" id="closeTaskModalBtn" aria-label="Close modal">
           <i data-lucide="x"></i>
@@ -694,19 +1088,19 @@
 
         <div class="form-group">
           <label for="taskTitleInput">Task Title <span class="req">*</span></label>
-          <input type="text" id="taskTitleInput" class="glass-input" placeholder="e.g., Implement OAuth2 Token Refresh" required maxlength="100" />
+          <input type="text" id="taskTitleInput" class="glass-input" placeholder="e.g., Prepare Q4 Operations Audit" required maxlength="100" />
           <span class="field-error hidden" id="titleError">Please enter a task title.</span>
         </div>
 
         <div class="form-group">
           <label for="taskDescInput">Task Description</label>
-          <textarea id="taskDescInput" class="glass-input glass-textarea" rows="3" placeholder="Outline scope, acceptance criteria, or technical notes..."></textarea>
+          <textarea id="taskDescInput" class="glass-input glass-textarea" rows="3" placeholder="Outline scope, deliverables, or notes..."></textarea>
         </div>
 
         <div class="form-row">
-          <div class="form-group">
-            <label for="taskAssigneeSelect">Assigned Employee <span class="req">*</span></label>
-            <select id="taskAssigneeSelect" class="glass-input glass-select-full" required>
+          <div class="form-group" id="assigneeFieldGroup">
+            <label for="taskAssigneeSelect">Assign To (Employee) <span class="req">*</span></label>
+            <select id="taskAssigneeSelect" class="glass-input glass-select-full">
               <option value="">Select an employee...</option>
             </select>
             <span class="field-error hidden" id="assigneeError">Please select an employee.</span>
@@ -736,12 +1130,9 @@
         </div>
 
         <div class="form-group">
-          <label for="taskStatusInput">Status</label>
-          <select id="taskStatusInput" class="glass-input glass-select-full">
-            <option value="Pending">Pending</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-          </select>
+          <label for="taskStatusInput">Status <span class="mono" style="font-size:11px;color:var(--text-muted);">(Read-Only)</span></label>
+          <input type="text" id="taskStatusInput" class="glass-input mono" value="Pending" readonly disabled />
+          <span class="field-hint">New tasks default to Pending. Only employees can update task status.</span>
         </div>
 
         <div class="modal-footer">
@@ -790,64 +1181,235 @@
 
         <div class="form-group">
           <label for="reportNotesInput">Progress Report / Notes</label>
-          <textarea id="reportNotesInput" class="glass-input glass-textarea" rows="5" placeholder="Describe what you completed, any blockers, PR links, or next steps..."></textarea>
+          <textarea id="reportNotesInput" class="glass-input glass-textarea" rows="4" placeholder="Describe what you completed, any blockers, or next steps..."></textarea>
         </div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="cancelReportBtn">Cancel</button>
           <button type="submit" class="btn btn-primary" id="saveReportBtn">
             <i data-lucide="send"></i>
-            <span>Save / Submit Report</span>
+            <span>Save Progress Report</span>
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ===================== DELETE CONFIRMATION MODAL ===================== -->
-  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="modal modal-sm glass-elevated">
-      <div class="confirm-icon">
-        <i data-lucide="trash-2"></i>
-      </div>
-      <h2 class="confirm-title" id="confirmTitle">Delete Task?</h2>
-      <p class="confirm-message" id="confirmMessage">This action cannot be undone. The task will be permanently removed from your workspace.</p>
-      <div class="modal-footer confirm-footer">
-        <button type="button" class="btn btn-secondary" id="cancelConfirmBtn">Cancel</button>
-        <button type="button" class="btn btn-danger" id="acceptConfirmBtn">
-          <i data-lucide="trash-2"></i>
-          <span>Delete Task</span>
+  <!-- ===================== CREATE / EDIT TEAM MODAL (ADMIN ONLY) ===================== -->
+  <div id="teamModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
+    <div class="modal glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono" id="teamModalEyebrow">NEW TEAM</span>
+          <h2 class="modal-title" id="teamModalTitle">Create Team</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeTeamModalBtn" aria-label="Close team modal">
+          <i data-lucide="x"></i>
         </button>
+      </div>
+
+      <form id="teamForm" class="modal-form" novalidate>
+        <input type="hidden" id="editingTeamId" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="teamNameInput">Team Name <span class="req">*</span></label>
+            <input type="text" id="teamNameInput" class="glass-input" placeholder="e.g., Development Team" required maxlength="80" />
+          </div>
+          <div class="form-group">
+            <label for="teamProjectInput">Project Name</label>
+            <input type="text" id="teamProjectInput" class="glass-input" placeholder="e.g., TASKFLOW v2" maxlength="80" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="teamDescInput">Description</label>
+          <textarea id="teamDescInput" class="glass-input glass-textarea" rows="2" placeholder="Team focus or responsibilities..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Team Members (Employees)</label>
+          <div id="teamMembersChecklist" class="team-checklist"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelTeamBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveTeamBtn">
+            <i data-lucide="save"></i>
+            <span>Save Team</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== ASSIGN TEAM TASK MODAL (ADMIN ONLY) ===================== -->
+  <div id="teamTaskModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teamTaskModalTitle">
+    <div class="modal glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono">TEAM TASK</span>
+          <h2 class="modal-title" id="teamTaskModalTitle">Assign Team Task</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeTeamTaskModalBtn" aria-label="Close team task modal">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <form id="teamTaskForm" class="modal-form" novalidate>
+        <div class="form-group">
+          <label for="teamTaskTitleInput">Task Title <span class="req">*</span></label>
+          <input type="text" id="teamTaskTitleInput" class="glass-input" placeholder="e.g., Deploy Sprint Release" required maxlength="100" />
+          <span class="field-error hidden" id="teamTaskTitleError">Please enter a task title.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="teamTaskDescInput">Task Description</label>
+          <textarea id="teamTaskDescInput" class="glass-input glass-textarea" rows="3" placeholder="Outline team deliverables or notes..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="teamTaskTeamSelect">Assign To Team <span class="req">*</span></label>
+            <select id="teamTaskTeamSelect" class="glass-input glass-select-full" required>
+              <option value="">Select a team...</option>
+            </select>
+            <span class="field-error hidden" id="teamTaskTeamError">Please select a team.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="teamTaskPriorityInput">Priority</label>
+            <select id="teamTaskPriorityInput" class="glass-input glass-select-full">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="teamTaskStartDateInput">Start Date</label>
+            <input type="date" id="teamTaskStartDateInput" class="glass-input mono" />
+          </div>
+          <div class="form-group">
+            <label for="teamTaskDueDateInput">Due Date <span class="req">*</span></label>
+            <input type="date" id="teamTaskDueDateInput" class="glass-input mono" required />
+            <span class="field-error hidden" id="teamTaskDueError">Please select a due date.</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="teamTaskStatusInput">Status <span class="mono" style="font-size:11px;color:var(--text-muted);">(Read-Only)</span></label>
+          <input type="text" id="teamTaskStatusInput" class="glass-input mono" value="Pending" readonly disabled />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelTeamTaskBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveTeamTaskBtn">
+            <i data-lucide="save"></i>
+            <span>Assign Team Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== EMPLOYEE PERFORMANCE DETAILS MODAL (ADMIN ONLY) ===================== -->
+  <div id="perfDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="perfDetailName">
+    <div class="modal modal-lg glass-elevated">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow mono" id="perfDetailMonth">PERFORMANCE DETAILS</span>
+          <h2 class="modal-title" id="perfDetailName">Employee Name</h2>
+          <div class="perf-detail-sub" id="perfDetailMeta">—</div>
+        </div>
+        <button type="button" class="icon-btn" id="closePerfDetailBtn" aria-label="Close performance details">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="perf-detail-body">
+        <div class="team-progress-box">
+          <div class="team-progress-head">
+            <span>On-Time Delivery Indicator</span>
+            <span id="perfDetailIndicatorWrap"></span>
+          </div>
+          <div class="perf-bar-track">
+            <div class="perf-bar-fill fill-excellent" id="perfDetailBarFill" style="width:0%;"></div>
+          </div>
+        </div>
+
+        <div class="perf-detail-stats">
+          <div class="att-stat-box"><span class="att-stat-label">Assigned</span><span class="att-stat-val mono" id="perfDetAssigned">0</span></div>
+          <div class="att-stat-box"><span class="att-stat-label">Completed</span><span class="att-stat-val mono text-emerald" id="perfDetCompleted">0</span></div>
+          <div class="att-stat-box"><span class="att-stat-label">On-Time %</span><span class="att-stat-val mono text-cyan" id="perfDetOnTime">0%</span></div>
+          <div class="att-stat-box"><span class="att-stat-label">Overdue</span><span class="att-stat-val mono" style="color:var(--rose);" id="perfDetOverdue">0</span></div>
+          <div class="att-stat-box"><span class="att-stat-label">Work Hours</span><span class="att-stat-val mono" id="perfDetHours">0.00h</span></div>
+        </div>
+
+        <div class="perf-detail-section">
+          <h3 class="perf-detail-heading">Monthly Tasks (Read-Only)</h3>
+          <div class="table-scroll" style="max-height:210px;">
+            <table class="task-table compact-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Due Date</th>
+                  <th>Status</th>
+                  <th>Progress Report Note</th>
+                </tr>
+              </thead>
+              <tbody id="perfDetailTasksBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="perf-detail-section">
+          <h3 class="perf-detail-heading">Daily Attendance &amp; EOD Notes</h3>
+          <div class="table-scroll" style="max-height:190px;">
+            <table class="task-table compact-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>In</th>
+                  <th>Out</th>
+                  <th>Hours</th>
+                  <th>EOD Note</th>
+                </tr>
+              </thead>
+              <tbody id="perfDetailAttBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="closePerfDetailFooterBtn">Close</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================== HELP / SHORTCUTS MODAL ===================== -->
-  <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <!-- ===================== DELETE CONFIRMATION MODAL ===================== -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <div class="modal modal-sm glass-elevated">
-      <div class="modal-header">
-        <div>
-          <span class="modal-eyebrow mono">QUICK GUIDE</span>
-          <h2 class="modal-title" id="helpTitle">Keyboard Shortcuts</h2>
-        </div>
-        <button type="button" class="icon-btn" id="closeHelpModalBtn" aria-label="Close help">
-          <i data-lucide="x"></i>
+      <div class="confirm-icon"><i data-lucide="trash-2"></i></div>
+      <h2 class="confirm-title" id="confirmTitle">Delete Task?</h2>
+      <p class="confirm-message" id="confirmMessage">This action cannot be undone. The task will be permanently removed from Firestore.</p>
+      <div class="modal-footer confirm-footer">
+        <button type="button" class="btn btn-secondary" id="cancelConfirmBtn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="acceptConfirmBtn">
+          <i data-lucide="trash-2"></i>
+          <span>Delete</span>
         </button>
       </div>
-      <div class="shortcut-list">
-        <div class="shortcut-row"><span>Focus global search</span><kbd class="kbd-badge mono">Ctrl + K</kbd></div>
-        <div class="shortcut-row"><span>Create new task</span><kbd class="kbd-badge mono">N</kbd></div>
-        <div class="shortcut-row"><span>Close modal or popover</span><kbd class="kbd-badge mono">Esc</kbd></div>
-        <div class="shortcut-row"><span>Cycle IT photo theme</span><kbd class="kbd-badge mono">CPU Icon</kbd></div>
-      </div>
-      <p class="help-note">Tasks sync in real time with Firebase Firestore across all devices. Theme selections, glass blur intensity, and overlay opacity are saved in your browser.</p>
     </div>
   </div>
 
   <!-- Floating Glass Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Main Application Script (ES Module for Firebase Firestore v13.5.1) -->
+  <!-- Main Application Script (ES Module for Firebase v13.5.1) -->
   <script type="module" src="script.js"></script>
 </body>
 </html>
